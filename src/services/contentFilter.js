@@ -11,7 +11,7 @@
  * (b) generated sentences / terms, and (c) every AI-written question, so the
  * model cannot sneak them back in.
  */
-import { normalizeAnswer, stem, splitSentences } from './textUtils.js';
+import { normalizeAnswer, stem, splitSentences, STOPWORDS } from './textUtils.js';
 
 /** Course-code shape: 2–5 letters, optional space/hyphen, 2–4 digits, optional letter. */
 const CODE_SOURCE = '\\b[A-Z]{2,5}[\\s-]?\\d{2,4}[A-Z]?\\b';
@@ -22,7 +22,7 @@ const normCode = (c = '') => c.toUpperCase().replace(/[\s-]+/g, '');
 
 /** Headings (slides / sections) that never contain study content. */
 const ADMIN_HEADING_RE =
-  /^(agenda|today'?s agenda|outline|course outline|lecture outline|objectives?|learning (objectives?|outcomes?|goals?)|course (objectives?|outcomes?|info(?:rmation)?|overview|details|policies|description|schedule|syllabus)|syllabus|grading|grade breakdown|assessment(?:s)? (?:and|&) grading|schedule|calendar|prerequisites?|textbooks?|required (?:reading|materials)|reading list|references?|bibliography|sources|further reading|acknowledg(?:e)?ments?|thank you|thanks|questions\??|q\s*&\s*a|contact(?: us| info)?|about (?:me|the instructor)|instructor|office hours|announcements?|housekeeping|recap|next (?:class|week|lecture)|homework|assignments?|title|cover)$/i;
+  /^((?:by|at) the end of (?:this|the|our)?\s*[\w\s-]{0,30}?,?\s*(?:students|learners|you)?.{0,40}?(?:should|will|must|shall) be able to|(?:students|learners) should be able to|you will be able to|after (?:this|the) (?:lesson|lecture|session|discussion|module|unit|chapter),?.{0,50}|(?:intended |specific |lesson |unit |module )?(?:learning )?(?:objectives?|outcomes?|competenc(?:y|ies))|ilos?|lesson (?:overview|outline|objectives?)|agenda|today'?s agenda|outline|course outline|lecture outline|objectives?|learning (objectives?|outcomes?|goals?)|course (objectives?|outcomes?|info(?:rmation)?|overview|details|policies|description|schedule|syllabus)|syllabus|grading|grade breakdown|assessment(?:s)? (?:and|&) grading|schedule|calendar|prerequisites?|textbooks?|required (?:reading|materials)|reading list|references?|bibliography|sources|further reading|acknowledg(?:e)?ments?|thank you|thanks|questions\??|q\s*&\s*a|contact(?: us| info)?|about (?:me|the instructor)|instructor|office hours|announcements?|housekeeping|recap|next (?:class|week|lecture)|homework|assignments?|title|cover)$/i;
 
 /** Lines / sentences that are administrative wherever they appear. */
 const ADMIN_LINE_RE = new RegExp(
@@ -41,6 +41,24 @@ const ADMIN_LINE_RE = new RegExp(
   ].join('|'),
   'i',
 );
+
+/** Learning-objective phrasing ("Explain how…", "Students should be able to…") — instructions, not facts. */
+const OBJECTIVE_RE = new RegExp(
+  [
+    String.raw`^(?:explain|describe|identify|discuss|define|list|compare|contrast|differentiate|distinguish|analy[sz]e|apply|demonstrate|understand|recogni[sz]e|illustrate|outline|summari[sz]e|evaluate|enumerate|appreciate|determine|justify)\s+(?:how|why|what|when|where|the|a|an|of|between|different|various|their|its|and|that|your|each|which|[a-z]+)`,
+    String.raw`^(?:students|learners|you|participants)\s+(?:should|will|must|shall|are expected to|are able to)`,
+    String.raw`(?:should|will|shall) be able to`,
+    String.raw`learning (?:outcome|objective)s?`,
+  ].join('|'),
+  'i',
+);
+
+/** A cut-off line (wrapped slide text): ends on a function word like "between different". */
+export function isFragment(text = '') {
+  const words = text.trim().replace(/[.!?;:,]+$/, '').toLowerCase().split(/\s+/);
+  const last = words[words.length - 1] || '';
+  return words.length < 3 || STOPWORDS.has(last) || /^(and|or|of|to|the|a|an|in|on|with|between|for|by)$/.test(last);
+}
 
 /** Question stems that are about the course itself. */
 const META_QUESTION_RE =
@@ -158,6 +176,7 @@ export function isAdminText(text = '', meta = { codes: [], titles: [] }) {
   const t = text.trim();
   if (!t) return true;
   if (ADMIN_LINE_RE.test(t)) return true;
+  if (OBJECTIVE_RE.test(t) && wordsIn(t) <= 30) return true;
   if (containsCourseCode(t, meta)) return true;
   if (isCourseTitle(t, meta)) return true;
   return false;
@@ -171,6 +190,8 @@ export function isAdminQuestion(q, meta) {
   // An option or answer that is exactly the course title.
   if ((q.options || []).some((o) => isCourseTitle(o, meta))) return true;
   if (ADMIN_LINE_RE.test(q.question || '')) return true;
+  // Questions built from learning objectives ("True or false: Explain how…") make no sense.
+  if (OBJECTIVE_RE.test((q.question || '').replace(/^(true or false|fill in the blank|complete):\s*/i, ''))) return true;
   return false;
 }
 

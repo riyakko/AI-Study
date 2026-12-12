@@ -14,7 +14,7 @@
  * similar length), so options are plausible instead of obviously wrong.
  * Anything touching course titles / codes / admin text is rejected.
  */
-import { isAdminQuestion } from './contentFilter.js';
+import { isAdminQuestion, isFragment } from './contentFilter.js';
 import {
   countWords,
   contentTokens,
@@ -23,6 +23,7 @@ import {
   capitalize,
   shuffle,
   normalizeAnswer,
+  STOPWORDS,
 } from './textUtils.js';
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -48,6 +49,14 @@ export function findTermInSentence(sentence, terms) {
 
 export function blankOut(sentence, hit) {
   return `${sentence.slice(0, hit.index)}_____${sentence.slice(hit.index + hit.matched.length)}`;
+}
+
+/** The term must stand alone (not sit inside a longer phrase like "remote procedure call"). */
+function standsAlone(sentence, hit) {
+  const before = sentence.slice(0, hit.index).trim().split(/\s+/).pop() || '';
+  const after = sentence.slice(hit.index + hit.matched.length).trim().split(/\s+/)[0] || '';
+  const edge = (w) => !w || !/[A-Za-z]/.test(w[0] === '(' ? w[1] || '' : w) || STOPWORDS.has(w.toLowerCase().replace(/[^a-z']/g, ''));
+  return edge(before) && edge(after);
 }
 
 function swapTerm(sentence, hit, replacement) {
@@ -315,7 +324,7 @@ export function buildTopicQuestions({ sentences, glossary, allGlossary, terms, p
   const preferredDefs = new Set(glossary.map((g) => g.definition));
   const usable = sentences.filter((s) => {
     const w = countWords(s.text);
-    return w >= 7 && w <= MAX_STEM_WORDS;
+    return w >= 7 && w <= MAX_STEM_WORDS && !isFragment(s.text);
   });
   const otherTails = sentences.map((s) => tailOf(s.text)?.after).filter(Boolean);
   // Clause fragments from any sentence make additional look-alike options.
@@ -326,7 +335,8 @@ export function buildTopicQuestions({ sentences, glossary, allGlossary, terms, p
   const foilPool = [...new Set([...termPool])];
   // Swaps (false statements) only use real glossary concepts, so they read as plausible, not as nonsense.
   const conceptTerms = [...new Set([...glossary, ...allGlossary].map((g) => g.term.replace(/\s*\([^)]*\)$/, '')))];
-  const swapTerms = conceptTerms.length >= 4 ? conceptTerms : termPool;
+  const swapTerms = conceptTerms.length >= 4 ? conceptTerms : [...conceptTerms, ...termPool.filter((t) => /\s/.test(t))];
+  const canSwap = swapTerms.length >= 3;
 
   glossary.forEach((g) => {
     candidates.push(termToDefinition(g, defPool, preferredDefs, rng));
@@ -336,8 +346,8 @@ export function buildTopicQuestions({ sentences, glossary, allGlossary, terms, p
   usable.forEach((s) => {
     const hit = findTermInSentence(s.text, topicTerms);
     if (hit) candidates.push(blankQuestion(s.text, hit, termPool, preferredTerms, rng));
-    const swapHit = findTermInSentence(s.text, swapTerms);
-    if (swapHit) candidates.push(falseStatement(s.text, swapHit, swapTerms, preferredTerms, rng));
+    const swapHit = canSwap ? findTermInSentence(s.text, swapTerms) : null;
+    if (swapHit && standsAlone(s.text, swapHit)) candidates.push(falseStatement(s.text, swapHit, swapTerms, preferredTerms, rng));
     candidates.push(trueStatement(s.text));
     candidates.push(completionQuestion(s.text, [...otherTails, ...fragments], rng));
   });
@@ -345,8 +355,8 @@ export function buildTopicQuestions({ sentences, glossary, allGlossary, terms, p
 
   const short = usable.map((s) => s.text).filter((t) => countWords(t) <= 20);
   const swapOne = (text) => {
-    const hit = findTermInSentence(text, swapTerms);
-    if (!hit) return null;
+    const hit = canSwap ? findTermInSentence(text, swapTerms) : null;
+    if (!hit || !standsAlone(text, hit)) return null;
     const [rep] = pickDistractors(hit.matched, swapTerms.filter((t) => !termRegex(t).test(text)), 1, rng, { preferred: preferredTerms });
     return rep ? swapTerm(text, hit, rep) : null;
   };

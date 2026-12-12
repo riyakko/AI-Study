@@ -108,7 +108,7 @@ export const DEFAULT_COUNTS = { flashcards: 20, quiz: 10, cloze: 10 };
 /* ------------------------------------------------------------------------ */
 
 const QUESTION_RULES = `QUESTION QUALITY RULES (follow strictly):
-- Make questions from the SUBJECT CONTENT only. NEVER ask about the course title, course code, course name, instructor, institution, semester, schedule, syllabus, grading, prerequisites, agenda/objectives slides, references, or the document itself. Ignore any such text completely.
+- Make questions from the SUBJECT CONTENT only. Ignore learning objectives / outcomes (e.g. "By the end of this lesson, students should be able to…", "Explain how…", "Describe…") — do not turn them into questions or topics; ask about the facts themselves instead. Every question must be a complete, self-contained, sensible sentence (never a cut-off phrase). NEVER ask about the course title, course code, course name, instructor, institution, semester, schedule, syllabus, grading, prerequisites, agenda/objectives slides, references, or the document itself. Ignore any such text completely.
 - Be concise: stems ≤ 25 words, options ≤ 12 words each, explanations 1–2 sentences.
 - Mix difficulty: about 30% easy (recall), 40% medium (understand / distinguish), 30% hard (apply to a short scenario, analyse cause and effect, compare two ideas, or spot the false statement). Do NOT make every question a simple definition lookup.
 - Options must be plausible and similar in length and style; distractors should reflect real misconceptions. Never use "all of the above" or "none of the above". Vary the position of the correct answer.
