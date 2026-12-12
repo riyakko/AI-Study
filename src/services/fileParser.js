@@ -1,7 +1,8 @@
 /**
  * File ingestion: turns uploaded files into plain study text.
  *
- * Supported: PDF (pdfjs-dist, lazy-loaded), .txt, .md/.markdown, .csv, .json.
+ * Supported: PDF (pdfjs-dist, lazy-loaded), DOCX and PPTX (officeParser.js),
+ * .txt, .md/.markdown, .csv, .json.
  * CSV/JSON that look like term/definition or Q/A data are converted into
  * "Term: Definition" lines so the extractor picks them up as glossary items.
  * A JSON file that is a previously exported study set is detected and returned
@@ -9,9 +10,13 @@
  */
 import { normalizeText } from './textUtils.js';
 import { isStudySetExport } from './storage.js';
+import { parseDocx, parsePptx } from './officeParser.js';
 
-export const ACCEPTED_EXTENSIONS = ['.pdf', '.txt', '.md', '.markdown', '.csv', '.json'];
-export const ACCEPT_ATTR = ACCEPTED_EXTENSIONS.join(',') + ',application/pdf,text/plain,text/markdown,text/csv,application/json';
+export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.markdown', '.csv', '.json'];
+export const ACCEPT_ATTR =
+  ACCEPTED_EXTENSIONS.join(',') +
+  ',application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json';
+export const FILE_TYPE_LABEL = 'PDF, DOCX, PPTX, TXT, MD, CSV or JSON';
 export const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 
 function extensionOf(name = '') {
@@ -33,13 +38,26 @@ export async function parseFile(file, onProgress) {
   const ext = extensionOf(file.name);
   const isPdf = ext === '.pdf' || file.type === 'application/pdf';
 
+  if (ext === '.doc' || ext === '.ppt') {
+    throw new Error(`Old Office format (${ext}) isn't supported. Re-save “${file.name}” as ${ext}x and upload again.`);
+  }
+  if (ext === '.docx' || ext === '.pptx') {
+    const parsed = ext === '.docx' ? await parseDocx(file) : await parsePptx(file);
+    if (!parsed.text || parsed.text.replace(/\s/g, '').length < 20) {
+      throw new Error(
+        `No readable text found in “${file.name}”.${ext === '.pptx' ? ' (Slides that are only images need OCR or pasted text.)' : ''}`,
+      );
+    }
+    return { kind: 'text', text: parsed.text, name: file.name, type: ext.slice(1), pages: parsed.pages, meta: parsed.meta, frontMatter: parsed.frontMatter };
+  }
+
   if (isPdf) {
     const { text, pages } = await parsePdf(file, onProgress);
     return { kind: 'text', text, name: file.name, type: 'pdf', pages };
   }
 
   if (!ACCEPTED_EXTENSIONS.includes(ext) && !file.type.startsWith('text/')) {
-    throw new Error(`Unsupported file type “${ext || file.type}”. Use PDF, TXT, MD, CSV or JSON.`);
+    throw new Error(`Unsupported file type “${ext || file.type}”. Use ${FILE_TYPE_LABEL}.`);
   }
 
   const raw = await file.text();
@@ -239,12 +257,12 @@ export function csvToStudyText(raw) {
     return body
       .filter((r) => r[termIdx] && r[defIdx])
       .map((r) => `${r[termIdx].replace(/[:\s]+$/, '')}: ${r[defIdx]}`)
-      .join('\n');
+      .join('\n\n');
   }
   // Generic table → one descriptive line per row.
   return body
     .map((r) => headers.map((h, i) => (r[i] ? `${h}: ${r[i]}` : '')).filter(Boolean).join('; ') + '.')
-    .join('\n');
+    .join('\n\n');
 }
 
 /* ------------------------------------------------------------------------ */
@@ -289,7 +307,8 @@ export function jsonToStudyText(data) {
     if (value !== null && value !== undefined && value !== '') lines.push(String(value));
   };
   walk(data, '');
-  return normalizeText(lines.join('\n'));
+  // Blank lines keep every "Term: definition" entry as its own block.
+  return normalizeText(lines.join('\n\n'));
 }
 
 function humanize(key) {

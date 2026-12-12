@@ -72,6 +72,9 @@ export function toBlocks(text = '') {
       para = [];
     }
   };
+  // "Term: definition" on its own line (glossary-style notes) stays a separate block.
+  const TERM_LINE = /^[A-Z][^:.!?]{1,50}:\s+\S.{10,}$/;
+  let prevLine = '';
 
   for (const raw of lines) {
     const line = raw.trim();
@@ -79,11 +82,12 @@ export function toBlocks(text = '') {
       flush();
       continue;
     }
-    const md = line.match(/^#{1,6}\s+(.*)$/);
+    const md = line.match(/^(#{1,6})\s+(.*)$/);
     if (md) {
       flush();
-      section = stripInlineMarkdown(md[1]).replace(/:$/, '');
-      blocks.push({ type: 'heading', text: section, section });
+      section = stripInlineMarkdown(md[2]).replace(/:$/, '');
+      blocks.push({ type: 'heading', text: section, section, level: md[1].length });
+      prevLine = '';
       continue;
     }
     const bullet = line.match(/^(?:[-*•▪◦‣]|\d{1,2}[.)])\s+(.*)$/);
@@ -95,10 +99,18 @@ export function toBlocks(text = '') {
     if (para.length === 0 && isLikelyHeading(stripInlineMarkdown(line))) {
       flush();
       section = stripInlineMarkdown(line).replace(/:$/, '');
-      blocks.push({ type: 'heading', text: section, section });
+      blocks.push({ type: 'heading', text: section, section, level: 2 });
+      prevLine = '';
+      continue;
+    }
+    if (TERM_LINE.test(line) && (para.length === 0 || /[.!?]$/.test(prevLine))) {
+      flush();
+      blocks.push({ type: 'para', text: stripInlineMarkdown(line), section });
+      prevLine = line;
       continue;
     }
     para.push(line);
+    prevLine = line;
   }
   flush();
   return blocks;
@@ -181,7 +193,8 @@ export function escapeRegExp(s = '') {
 
 /** Case-insensitive whole-word match regex for a term. */
 export function termRegex(term, flags = 'i') {
-  return new RegExp(`(^|[^A-Za-z0-9])(${escapeRegExp(term)})(?=$|[^A-Za-z0-9])`, flags);
+  // Tolerates a plural suffix ("context switch" also matches "context switches").
+  return new RegExp(`(^|[^A-Za-z0-9])(${escapeRegExp(term)}(?:e?s)?)(?=$|[^A-Za-z0-9])`, flags);
 }
 
 export function truncate(text = '', max = 160) {

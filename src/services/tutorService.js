@@ -64,6 +64,7 @@ function buildSystemPrompt(set, maxChars) {
   const sourceText = (source.text || '').slice(0, Math.min(maxChars, 40000));
   const glossary = reviewer.studyGuide.glossary.map((g) => `- ${g.term}: ${g.definition}`).join('\n');
   const weakList = [
+    ...weak.weakTopics.map((t) => `- Weak topic: ${t.title} (${pct(t.score)} over ${t.attempts} practice attempts)`),
     ...weak.learningCards.map((c) => `- Flashcard still learning: ${c.front}`),
     ...weak.missedQuiz.map((q) => `- Missed quiz question: ${q.question} (correct: ${q.options[q.answerIndex]})`),
     ...weak.missedCloze.map((c) => `- Missed recall: ${c.sentence} (answer: ${c.answer})`),
@@ -150,6 +151,10 @@ export function localTutorReply({ set, message, tutorState = {} }) {
         );
       }
       const lines = ['Here’s what to focus on next:'];
+      if (weak.weakTopics.length) {
+        lines.push(`\n**Topics to practise (${weak.weakTopics.length})**`);
+        weak.weakTopics.slice(0, 5).forEach((t) => lines.push(`- **${t.title}** — ${pct(t.score)} (${t.level.label.toLowerCase()}); open *Learn* and run its practice again`));
+      }
       if (weak.learningCards.length) {
         lines.push(`\n**Flashcards still learning (${weak.learningCards.length})**`);
         weak.learningCards.slice(0, 6).forEach((c) => lines.push(`- **${truncate(c.front, 80)}** — ${truncate(c.back, 140)}`));

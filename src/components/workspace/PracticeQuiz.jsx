@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, XCircle, ArrowRight, RotateCcw, Trophy, ListChecks, PenLine, Lightbulb, Eye } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
+import QuestionCard from './QuestionCard.jsx';
 import { isAnswerCorrect, shuffle } from '../../services/textUtils.js';
 import { pct } from '../../services/progress.js';
 
@@ -11,7 +12,7 @@ export default function PracticeQuiz({ quiz, cloze, progress, onQuizFinished, on
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex gap-1 rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Practice mode">
         <button role="tab" aria-selected={mode === 'mcq'} className={`tab flex-1 justify-center ${mode === 'mcq' ? 'tab-active' : ''}`} onClick={() => setMode('mcq')}>
-          <ListChecks className="h-4 w-4" /> Multiple choice <span className="text-xs text-stone-400">({quiz.length})</span>
+          <ListChecks className="h-4 w-4" /> Mixed quiz <span className="text-xs text-stone-400">({quiz.length})</span>
         </button>
         <button role="tab" aria-selected={mode === 'cloze'} className={`tab flex-1 justify-center ${mode === 'cloze' ? 'tab-active' : ''}`} onClick={() => setMode('cloze')}>
           <PenLine className="h-4 w-4" /> Active recall <span className="text-xs text-stone-400">({cloze.length})</span>
@@ -52,22 +53,6 @@ function McqQuiz({ quiz, attempts, onFinished }) {
   const chosen = q ? answers[q.id] : undefined;
   const answered = chosen !== undefined;
   const score = questions.filter((x) => answers[x.id] === x.answerIndex).length;
-
-  // Keyboard: 1–4 / A–D choose, Enter → next.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || finished || !q) return;
-      const k = e.key.toLowerCase();
-      const idx = '1234'.indexOf(k) !== -1 ? Number(k) - 1 : 'abcd'.indexOf(k);
-      if (idx >= 0 && idx < q.options.length && !answered) choose(idx);
-      else if (e.key === 'Enter' && answered) {
-        e.preventDefault();
-        next();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   if (!quiz.length) return <Empty text="No multiple-choice questions were generated for this set." />;
 
@@ -135,65 +120,17 @@ function McqQuiz({ quiz, attempts, onFinished }) {
   }
 
   return (
-    <div className="card p-5 sm:p-7">
-      <div className="mb-4 flex items-center justify-between text-xs text-stone-500">
-        <span className="font-medium uppercase tracking-wide">
-          Question {index + 1} of {questions.length}
-          {onlyMissed && ' · retrying missed'}
-        </span>
-        <span className="tabular-nums">Score {score}</span>
-      </div>
-      <ProgressBar value={(index + (answered ? 1 : 0)) / questions.length} size="sm" className="mb-5" />
-
-      <h3 className="mb-5 font-serif text-xl font-semibold leading-snug">{q.question}</h3>
-
-      <div className="space-y-2.5" role="radiogroup" aria-label="Answer options">
-        {q.options.map((opt, i) => {
-          const isCorrect = i === q.answerIndex;
-          const isChosen = i === chosen;
-          let cls = 'border-stone-200 bg-white hover:border-ink-300 hover:bg-ink-50/40';
-          if (answered) {
-            if (isCorrect) cls = 'border-emerald-300 bg-emerald-50 text-emerald-900';
-            else if (isChosen) cls = 'border-rose-300 bg-rose-50 text-rose-900';
-            else cls = 'border-stone-200 bg-white opacity-60';
-          }
-          return (
-            <button
-              key={i}
-              role="radio"
-              aria-checked={isChosen}
-              disabled={answered}
-              onClick={() => choose(i)}
-              className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors disabled:cursor-default ${cls}`}
-            >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-current/20 text-[11px] font-semibold opacity-70">
-                {String.fromCharCode(65 + i)}
-              </span>
-              <span className="flex-1">{opt}</span>
-              {answered && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />}
-              {answered && isChosen && !isCorrect && <XCircle className="h-4 w-4 shrink-0 text-rose-600" />}
-            </button>
-          );
-        })}
-      </div>
-
-      {answered && (
-        <div
-          className={`mt-5 rounded-xl border p-4 text-sm ${chosen === q.answerIndex ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'}`}
-          aria-live="polite"
-        >
-          <p className="font-semibold text-stone-900">{chosen === q.answerIndex ? 'Correct!' : `Not quite — the answer is ${String.fromCharCode(65 + q.answerIndex)}.`}</p>
-          {q.explanation && <p className="mt-1 text-stone-700">{q.explanation}</p>}
-        </div>
-      )}
-
-      <div className="mt-5 flex items-center justify-between">
-        <p className="hidden text-xs text-stone-400 sm:block">Keys: 1–4 to answer · Enter for next</p>
-        <button className="btn-primary ml-auto" disabled={!answered} onClick={next}>
-          {index < questions.length - 1 ? 'Next question' : 'See results'} <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+    <QuestionCard
+      q={q}
+      chosen={chosen}
+      onChoose={choose}
+      onNext={next}
+      nextLabel={index < questions.length - 1 ? 'Next question' : 'See results'}
+      index={index}
+      total={questions.length}
+      eyebrow={onlyMissed ? 'Retrying missed' : undefined}
+      score={score}
+    />
   );
 }
 

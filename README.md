@@ -36,7 +36,7 @@ If you'd rather scaffold it yourself and copy `src/` in:
 ```bash
 npm create vite@5 ai-study-reviewer -- --template react
 cd ai-study-reviewer
-npm install pdfjs-dist@^4.10.38 lucide-react@^0.460.0
+npm install pdfjs-dist@^4.10.38 lucide-react@^0.460.0 jszip@^3.10.1
 npm install -D tailwindcss@^3.4.17 postcss@^8.4.49 autoprefixer@^10.4.20
 npx tailwindcss init -p
 # then replace index.html, vite.config.js, tailwind.config.js and src/ with the files in this project
@@ -48,8 +48,11 @@ npx tailwindcss init -p
 
 | Area | What you get |
 | --- | --- |
-| **Ingestion** | Drag-and-drop or file picker for **PDF** (pdfjs-dist, lazy-loaded, page progress, header/footer removal, de-hyphenation), **TXT**, **MD**, **CSV** (term/definition columns auto-detected) and **JSON** (term/definition arrays or any nested object). Multiple files are combined into one set. There is also a **Paste notes** tab and **3 sample datasets** (CS, Biology, Economics). |
+| **Ingestion** | Drag-and-drop or file picker for **PDF** (pdfjs-dist, lazy-loaded, page progress, header/footer removal, de-hyphenation), **DOCX** (headings, bullets, tables, via JSZip), **PPTX** (slide order, titles, bullets, tables and **speaker notes**; title slide and repeated footers dropped), **TXT**, **MD**, **CSV** (term/definition columns auto-detected) and **JSON** (term/definition arrays or any nested object). Multiple files are combined into one set. There is also a **Paste notes** tab and **3 sample datasets** (CS, Biology, Economics). |
 | **Source stats** | Character count, word count, page count, estimated reading time (238 wpm) and study time, plus a source preview before generating and a "View source text" option afterward. |
+| **Course-admin filter** | Course titles, course codes (e.g. `CS 3304`, `BIO201`), instructor/email lines, syllabus/grading/office-hours text, and Agenda / Objectives / References / Thank-you slides are detected and kept out of every question, flashcard and glossary entry — locally and in AI output (the AI prompt also forbids them and results are re-checked). |
+| **Question quality** | Concise questions at three difficulty levels: easy (recall, true/false), medium (definition ↔ term, fill-in-the-blank with look-alike options), hard (spot the false statement, “which is NOT in the list”, “which statement is INCORRECT”, finish the cause/effect clause). The AI prompt additionally asks for scenario/application questions. |
+| **Learn (topic progress)** | The material is split into topics. Each topic gets a bank of **12 (min. 10) questions**; a round asks 10, favouring ones you missed. Per-topic levels (Not started → Beginner → Developing → Proficient → Mastered), “More” to add questions, a **learning path** through all topics, and a **progress report** at the end (overall %, before → after, per-topic change, next step). |
 | **Study Guide** | Executive summary, key-term chips, numbered key takeaways, an outline built from your headings, and a searchable glossary. |
 | **Flashcards** | 3D flip cards. **Space** flips, **← / →** navigate, **1** marks Still learning, **2** marks Mastered, **S** shuffles. Includes filters (All / Still learning / Not rated / Mastered), a restore-order button and a two-tone mastery bar. |
 | **Practice** | Multiple choice with instant feedback and explanations, keys 1–4 and Enter, a results screen, "retry missed" and shuffled re-attempts. **Active recall** fill-in-the-blank uses typo-tolerant checking, hints, reveal and an item map. |
@@ -111,7 +114,11 @@ ai-study-reviewer/
     │   ├── localExtractor.js     # Deterministic offline generator
     │   ├── llmClient.js          # Anthropic / OpenAI-compatible fetch client + settings
     │   ├── tutorService.js       # Grounded AI tutor + offline intent-based tutor
-    │   ├── fileParser.js         # PDF/TXT/MD/CSV/JSON → text; detects exported sets
+    │   ├── fileParser.js         # PDF/DOCX/PPTX/TXT/MD/CSV/JSON → text; detects exported sets
+    │   ├── officeParser.js       # DOCX + PPTX parsing (JSZip + DOMParser)
+    │   ├── contentFilter.js      # Course title / code / admin-content detection and removal
+    │   ├── questionBuilder.js    # Concise mixed-difficulty question templates + smart distractors
+    │   ├── topicBuilder.js       # Splits material into topics
     │   ├── storage.js            # localStorage, quota handling, export/import
     │   ├── progress.js           # Mastery / quiz / recall metrics, weak spots
     │   ├── textStats.js          # Word/char counts, reading & study time
@@ -154,7 +161,8 @@ ai-study-reviewer/
 - Use headings (`# Topic` in Markdown, or short title lines in PDFs). They become the outline and card tags.
 - Write definitions as `Term: definition`, `Term — definition` or `Term is a …`. They become glossary entries, flashcards and MCQs.
 - Spell out acronyms once, e.g. `Central Processing Unit (CPU)`.
-- Scanned PDFs have no text layer. Run OCR first, or paste the text.
+- Terse slide bullets give the local engine less to work with than full sentences; speaker notes help a lot, and an API key helps most.
+- Scanned PDFs and image-only slides have no text layer. Run OCR first, or paste the text.
 
 ## Browser support
 

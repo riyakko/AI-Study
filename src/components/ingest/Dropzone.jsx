@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { UploadCloud, Loader2 } from 'lucide-react';
-import { ACCEPT_ATTR } from '../../services/fileParser.js';
+import { ACCEPT_ATTR, FILE_TYPE_LABEL } from '../../services/fileParser.js';
 
 /** Drag-and-drop + click-to-browse file target. Accepts multiple files. */
 export default function Dropzone({ onFiles, busy, progressLabel }) {
@@ -69,7 +69,7 @@ export default function Dropzone({ onFiles, busy, progressLabel }) {
           <p className="text-sm font-medium text-stone-800">
             Drop files here or <span className="text-ink-700 underline underline-offset-2">browse</span>
           </p>
-          <p className="mt-1 text-xs text-stone-500">PDF, TXT, MD, CSV or JSON · up to 25 MB · multiple files are combined</p>
+          <p className="mt-1 text-xs text-stone-500">{FILE_TYPE_LABEL} · up to 25 MB · multiple files are combined</p>
         </>
       )}
     </div>

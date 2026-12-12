@@ -59,6 +59,8 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     setError('');
     setParsing(true);
     const texts = [];
+    const titles = [];
+    let frontMatter = '';
     let pages = 0;
     try {
       for (const [i, file] of files.entries()) {
@@ -73,11 +75,13 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
         }
         if (result.text.trim()) texts.push(files.length > 1 ? `# ${file.name}\n\n${result.text}` : result.text);
         pages += result.pages || 0;
+        titles.push(...(result.meta?.titles || []));
+        frontMatter += `${result.frontMatter || ''}\n`;
       }
       if (!texts.length) throw new Error('No readable text was found in the selected file(s).');
       const name = files.length === 1 ? files[0].name : `${files.length} files`;
       const type = files.length === 1 ? files[0].name.split('.').pop().toLowerCase() : 'mixed';
-      setDraft({ text: texts.join('\n\n'), name, type, pages: pages || undefined });
+      setDraft({ text: texts.join('\n\n'), name, type, pages: pages || undefined, meta: { titles, frontMatter } });
       setTitle(''); // let the generator auto-detect a title from the first heading
       setShowFull(false);
     } catch (err) {
@@ -107,20 +111,21 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     const source =
       tab === 'paste'
         ? { text: pasteText, name: 'Pasted notes', type: 'text' }
-        : { text: draft.text, name: draft.name, type: draft.type, pages: draft.pages };
+        : { text: draft.text, name: draft.name, type: draft.type, pages: draft.pages, meta: draft.meta };
     setGenerating(true);
     setError('');
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const { reviewer, meta } = await generateReviewer(source.text, {
+      const { reviewer, meta, courseMeta } = await generateReviewer(source.text, {
         counts,
         preferAi: useAi,
         signal: controller.signal,
         onStatus: setStatus,
+        source: { name: source.name, meta: source.meta },
       });
       if (title.trim()) reviewer.title = title.trim();
-      const set = createStudySet({ source: { ...source, stats: computeStats(source.text) }, reviewer, meta });
+      const set = createStudySet({ source: { ...source, stats: computeStats(source.text) }, reviewer, meta, courseMeta });
       if (meta.notice) onNotify(meta.notice, 'warning');
       onCreated(set);
     } catch (err) {
@@ -141,8 +146,8 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-600">New study set</p>
         <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Turn your notes into a reviewer.</h1>
         <p className="mt-3 text-stone-600">
-          Upload lecture slides, readings or notes. You’ll get a study guide, flashcards, a practice quiz with
-          active recall, and a tutor that only answers from your material.
+          Upload lecture slides (PPTX), documents (DOCX, PDF) or notes. You’ll get a study guide, flashcards, topic-by-topic
+          practice with progress tracking, and a tutor that only answers from your material. Title pages, course codes and admin slides are ignored.
         </p>
       </div>
 

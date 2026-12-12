@@ -26,6 +26,16 @@ export function useStudyLibrary() {
     return () => clearTimeout(timer);
   }, [library]);
 
+  // Flush immediately when the tab is hidden/closed so a quick refresh never loses progress.
+  const latest = useRef(library);
+  latest.current = library;
+  useEffect(() => {
+    const flush = () => saveLibrary(latest.current);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+    return () => window.removeEventListener('pagehide', flush);
+  }, []);
+
   const activeSet = useMemo(
     () => library.sets.find((s) => s.id === library.activeId) || null,
     [library.sets, library.activeId],

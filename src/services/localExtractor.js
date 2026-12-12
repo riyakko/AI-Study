@@ -2,13 +2,13 @@
  * Deterministic local reviewer generator.
  *
  * Works fully offline with no API key. Given the same text it always produces
- * the same study guide, flashcards, quiz and cloze items (randomness is seeded
- * from a hash of the text). Techniques used:
- *   • frequency-based keyword & key-phrase scoring (unigrams + bigrams)
- *   • extractive summarisation (sentence scoring with length/position priors)
- *   • pattern-based definition mining ("X is a …", "X: …", "X refers to …", acronyms)
- *   • distractor selection from sibling definitions/terms for MCQs
- *   • keyword blanking for cloze (fill-in-the-blank) recall items
+ * the same study guide, flashcards, topics, quiz and cloze items (randomness is
+ * seeded from a hash of the text). Pipeline:
+ *
+ *   parse blocks → CLEAN (drop course title / codes / admin slides & lines)
+ *     → keyword index + extractive summary + definition mining
+ *     → split into TOPICS → ≥10 mixed-difficulty questions per topic
+ *     → mixed quiz, flashcards, cloze recall
  */
 import {
   toBlocks,
@@ -19,21 +19,26 @@ import {
   stem,
   hashString,
   seededRandom,
-  shuffle,
   termRegex,
   truncate,
   capitalize,
   countWords,
   stripInlineMarkdown,
+  uid,
 } from './textUtils.js';
+import { detectCourseMeta, cleanBlocks, isAdminText, isAdminCloze, isCourseTitle, containsCourseCode, stripCourseCodes } from './contentFilter.js';
+import { buildTopicQuestions, selectBalanced, findTermInSentence, blankOut, questionKey } from './questionBuilder.js';
+import { buildTopicSegments } from './topicBuilder.js';
+
+export const TOPIC_QUESTION_TARGET = 12; // generated per topic (always ≥ 10 when the material allows)
+
+const LEADING_ARTICLE = /^(the|a|an)\s+/i;
+const BAD_TERM_START = /^(it|this|that|these|those|they|there|he|she|we|you|i|which|what|when|where|why|how|here|each|one|some|many|most|all|both|such|another|other|its|their|our|his|her|if|so|but|and|or|then|also|however)\b/i;
 
 /** Frequent but uninformative words that make poor flashcard/quiz answers. */
 const GENERIC_WORDS = new Set(
   'time times number numbers way area level form value amount large small high low require requires required produce produces provide provides given based need needs means mean result results case cases point points state states term terms process step steps called show shows change changes exceed exceeds rise rises fall falls cause causes occur occurs increase increases decrease decreases'.split(' '),
 );
-
-const LEADING_ARTICLE = /^(the|a|an)\s+/i;
-const BAD_TERM_START = /^(it|this|that|these|those|they|there|he|she|we|you|i|which|what|when|where|why|how|here|each|one|some|many|most|all|both|such|another|other|its|their|our|his|her|if|so|but|and|or|then|also|however)\b/i;
 
 /* ------------------------------------------------------------------------ */
 /* Keyword scoring                                                          */
@@ -41,7 +46,7 @@ const BAD_TERM_START = /^(it|this|that|these|those|they|there|he|she|we|you|i|wh
 
 function buildKeywordIndex(sentences) {
   const freq = new Map();
-  const surface = new Map(); // lowercased phrase → most common original casing
+  const surface = new Map();
   const surfaceCounts = new Map();
 
   const note = (key, original) => {
@@ -69,7 +74,6 @@ function buildKeywordIndex(sentences) {
     let best = '';
     let bestCount = -1;
     map.forEach((count, form) => {
-      // Prefer lowercase for common words unless the term is mostly capitalised (proper nouns/acronyms).
       if (count > bestCount || (count === bestCount && form === form.toLowerCase())) {
         best = form;
         bestCount = count;
@@ -91,7 +95,6 @@ function rankKeyPhrases({ freq, surface }, limit = 20) {
   });
   scored.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
 
-  // Drop unigrams that mostly occur inside a selected bigram.
   const picked = [];
   const stems = new Set();
   for (const item of scored) {
@@ -122,7 +125,7 @@ function scoreSentences(sentences, freq) {
     if (wordCount > 45) score *= 0.6;
     if (!firstInSection.has(s.section)) {
       firstInSection.add(s.section);
-      score *= 1.25; // topic sentences carry the main idea
+      score *= 1.25;
     }
     if (/\b(is|are|refers to|means|defined as|because|therefore|results in|causes)\b/i.test(s.text)) score *= 1.1;
     if (/[?]$/.test(s.text)) score *= 0.5;
@@ -139,7 +142,6 @@ function cleanTerm(raw = '') {
     .replace(LEADING_ARTICLE, '')
     .replace(/^["'“”‘’]+|["'“”‘’:,]+$/g, '')
     .trim();
-  // Keep balanced parentheses ("Operating system (OS)"), drop stray ones.
   const open = (t.match(/\(/g) || []).length;
   const close = (t.match(/\)/g) || []).length;
   if (open !== close) t = t.replace(/[()]/g, '').trim();
@@ -162,18 +164,19 @@ function cleanDefinition(def = '') {
   return capitalize(/[.!?]$/.test(d) ? d : `${d}.`);
 }
 
-function extractDefinitions(blocks, sentences) {
+function extractDefinitions(blocks, sentences, meta) {
   const found = new Map();
   const add = (term, definition, source) => {
     const t = cleanTerm(term);
     const d = cleanDefinition(definition);
     if (!validTerm(t) || countWords(d) < 3) return;
+    if (isCourseTitle(t, meta) || containsCourseCode(t, meta) || isAdminText(d, meta)) return;
     const key = t.toLowerCase();
     if (found.has(key)) return;
     found.set(key, { term: t, definition: truncate(d, 260), source });
   };
 
-  // 1) Explicit "Term: definition" / "Term — definition" lines (bullets, CSV/JSON conversions, notes).
+  // 1) Explicit "Term: definition" / "Term — definition" lines.
   blocks.forEach((b) => {
     if (b.type === 'heading') return;
     const m = b.text.match(/^([^:–—]{2,60}?)\s*(?::|\s[–—-]\s)\s*(.{8,})$/);
@@ -194,8 +197,6 @@ function extractDefinitions(blocks, sentences) {
       const startsWithArticle = /^(a|an|the|one|any)\s/i.test(rest);
       const shortTerm = term.split(/\s+/).length <= 3;
       if (!startsWithArticle && !(shortTerm && countWords(rest) >= 6)) return;
-      // Avoid evaluative statements ("X is important because…").
-      // Avoid predicate adjectives ("Demand is elastic when …").
       if (/^\w+\s+(when|if|because|than|for|to|in)\b/i.test(rest)) return;
       if (/^(important|essential|necessary|useful|crucial|key|common|often|usually|also|not|very|more|less)\b/i.test(rest)) return;
     }
@@ -216,12 +217,11 @@ function extractDefinitions(blocks, sentences) {
     }
   });
 
-  // Display terms with a leading capital ("mutex" → "Mutex"); acronyms are unchanged.
   return [...found.values()].map((g) => ({ ...g, term: capitalize(g.term) }));
 }
 
 /* ------------------------------------------------------------------------ */
-/* Builders                                                                 */
+/* Study-guide builders                                                     */
 /* ------------------------------------------------------------------------ */
 
 function buildSections(blocks, scoredByText) {
@@ -238,7 +238,7 @@ function buildSections(blocks, scoredByText) {
   });
   return sections
     .filter((s) => s.items.length)
-    .slice(0, 10)
+    .slice(0, 12)
     .map((s) => {
       const candidates = s.items
         .flatMap((t) => (t.length > 220 ? t.split(/(?<=[.!?])\s+/) : [t]))
@@ -249,26 +249,12 @@ function buildSections(blocks, scoredByText) {
     });
 }
 
-function findTermInSentence(sentence, terms) {
-  // Prefer the longest matching term so "cell membrane" beats "cell".
-  const sorted = [...terms].sort((a, b) => b.length - a.length);
-  for (const term of sorted) {
-    const m = sentence.match(termRegex(term));
-    if (m) return { term, matched: m[2], index: m.index + m[1].length };
-  }
-  return null;
-}
-
-function blankOut(sentence, hit) {
-  return `${sentence.slice(0, hit.index)}_____${sentence.slice(hit.index + hit.matched.length)}`;
-}
-
-function buildFlashcards(glossary, rankedSentences, keyTerms, max) {
+function buildFlashcards(glossary, rankedSentences, keyTerms, max, meta) {
   const cards = glossary.map((g) => ({ front: g.term, back: g.definition, tag: 'Definition' }));
   const used = new Set(glossary.map((g) => g.source));
   for (const s of rankedSentences) {
     if (cards.length >= max) break;
-    if (used.has(s.text) || s.wordCount < 7 || s.wordCount > 40) continue;
+    if (used.has(s.text) || s.wordCount < 7 || s.wordCount > 40 || isAdminText(s.text, meta)) continue;
     const hit = findTermInSentence(s.text, keyTerms);
     if (!hit) continue;
     used.add(s.text);
@@ -281,89 +267,69 @@ function buildFlashcards(glossary, rankedSentences, keyTerms, max) {
   return cards.slice(0, max);
 }
 
-function placeAnswer(correct, distractors, rng) {
-  const options = shuffle([correct, ...distractors.slice(0, 3)], rng);
-  return { options, answerIndex: options.indexOf(correct) };
-}
-
-function buildQuiz(glossary, rankedSentences, keyTerms, rng, max) {
-  const items = [];
-  const usedTerms = new Set();
-
-  // Definition-based questions need at least 4 glossary entries for distractors.
-  if (glossary.length >= 4) {
-    shuffle(glossary, rng).forEach((g, i) => {
-      if (items.length >= Math.ceil(max * 0.7)) return;
-      const others = shuffle(
-        glossary.filter((o) => o.term.toLowerCase() !== g.term.toLowerCase()),
-        rng,
-      );
-      usedTerms.add(g.term.toLowerCase());
-      if (i % 2 === 0) {
-        const correct = truncate(g.definition, 150);
-        const { options, answerIndex } = placeAnswer(correct, others.map((o) => truncate(o.definition, 150)), rng);
-        items.push({
-          question: `Which statement best describes “${g.term}”?`,
-          options,
-          answerIndex,
-          explanation: `${g.term}: ${g.definition}`,
-        });
-      } else {
-        const { options, answerIndex } = placeAnswer(g.term, others.map((o) => o.term), rng);
-        items.push({
-          question: `Which term matches this description? “${truncate(g.definition, 180)}”`,
-          options,
-          answerIndex,
-          explanation: `That describes ${g.term}. ${g.definition}`,
-        });
-      }
-    });
-  }
-
-  // Statement-completion questions from the strongest sentences.
-  const pool = keyTerms.filter((t) => t.length > 2);
-  for (const s of rankedSentences) {
-    if (items.length >= max) break;
-    if (s.wordCount < 7 || s.wordCount > 42) continue;
-    const hit = findTermInSentence(s.text, pool.filter((t) => !usedTerms.has(t.toLowerCase())));
-    if (!hit) continue;
-    const distractors = shuffle(
-      pool.filter((t) => t.toLowerCase() !== hit.term.toLowerCase() && !termRegex(t).test(s.text)),
-      rng,
-    );
-    if (distractors.length < 3) continue;
-    usedTerms.add(hit.term.toLowerCase());
-    const { options, answerIndex } = placeAnswer(hit.term, distractors, rng);
-    items.push({
-      question: `Fill in the blank: ${blankOut(s.text, hit)}`,
-      options,
-      answerIndex,
-      explanation: s.text,
-    });
-  }
-  return items.slice(0, max);
-}
-
-function buildCloze(rankedSentences, terms, max) {
+function buildCloze(rankedSentences, terms, max, meta) {
   const items = [];
   const usedAnswers = new Set();
   for (const s of rankedSentences) {
     if (items.length >= max) break;
     if (s.wordCount < 6 || s.wordCount > 40) continue;
-    const hit = findTermInSentence(
-      s.text,
-      terms.filter((t) => !usedAnswers.has(t.toLowerCase())),
-    );
+    const hit = findTermInSentence(s.text, terms.filter((t) => !usedAnswers.has(t.toLowerCase())));
     if (!hit) continue;
-    // Don't blank the very first word of a definition sentence about that same word only.
-    usedAnswers.add(hit.term.toLowerCase());
-    items.push({
+    const item = {
       sentence: blankOut(s.text, hit),
       answer: hit.matched,
       hint: `${hit.matched.length} letters, starts with “${hit.matched[0].toUpperCase()}”`,
-    });
+    };
+    if (isAdminCloze(item, meta)) continue;
+    usedAnswers.add(hit.matched.toLowerCase());
+    items.push(item);
   }
   return items;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Topics                                                                   */
+/* ------------------------------------------------------------------------ */
+
+function blocksToExcerpt(blocks, maxChars = 8000) {
+  const lines = blocks.map((b) => (b.type === 'heading' ? `## ${b.text}` : b.type === 'bullet' ? `- ${b.text}` : b.text));
+  return lines.join('\n').slice(0, maxChars);
+}
+
+function topicTermsFor(sentences, glossary, globalTerms) {
+  const index = buildKeywordIndex(sentences);
+  const local = rankKeyPhrases(index, 16)
+    .filter((k) => k.key.includes(' ') || k.count >= 2)
+    .map((k) => k.term);
+  const text = sentences.map((s) => s.text).join(' ');
+  const present = globalTerms.filter((t) => termRegex(t).test(text));
+  return [...new Set([...glossary.map((g) => g.term.replace(/\s*\([^)]*\)$/, '')), ...local, ...present])];
+}
+
+/**
+ * Build the question bank for ONE topic from its excerpt text. Used for the
+ * initial generation and for "more questions" requests (different seed +
+ * `exclude` keeps new questions distinct).
+ * @returns {{question:string,options:string[],answerIndex:number,explanation:string,difficulty:string,type:string}[]}
+ */
+export function buildQuestionsFromExcerpt({ excerpt, allGlossary = [], keyTerms = [], meta, count = TOPIC_QUESTION_TARGET, seed = 0, exclude = [] }) {
+  const { blocks } = cleanBlocks(toBlocks(excerpt), meta || { codes: [], titles: [] });
+  const sentences = blocksToSentences(blocks).filter((s) => tokenize(s.text).length >= 3);
+  const scored = scoreSentences(sentences, buildKeywordIndex(sentences).freq);
+  const glossary = extractDefinitions(blocks, scored, meta);
+  const globalTerms = [...new Set([...allGlossary.map((g) => g.term.replace(/\s*\([^)]*\)$/, '')), ...keyTerms])];
+  const terms = topicTermsFor(sentences, glossary, globalTerms);
+  return buildTopicQuestions({
+    sentences,
+    glossary,
+    allGlossary: [...glossary, ...allGlossary],
+    terms,
+    poolTerms: globalTerms,
+    meta,
+    count,
+    rng: seededRandom(hashString(`${excerpt.slice(0, 400)}:${seed}`)),
+    exclude: new Set(exclude),
+  });
 }
 
 /* ------------------------------------------------------------------------ */
@@ -372,13 +338,22 @@ function buildCloze(rankedSentences, terms, max) {
 
 /**
  * Generate a full reviewer from raw text without any network calls.
- * Output matches the schema in reviewerGenerator.js (before id normalisation).
+ * @param {string} text
+ * @param {{maxCards?:number,maxQuiz?:number,maxCloze?:number,topicQuestions?:number,filename?:string,hints?:object,meta?:object}} [opts]
  */
-export function extractLocally(text, { maxCards = 24, maxQuiz = 10, maxCloze = 10 } = {}) {
-  const blocks = toBlocks(text);
-  const sentences = blocksToSentences(blocks).filter((s) => tokenize(s.text).length >= 3);
+export function extractLocally(
+  text,
+  { maxCards = 24, maxQuiz = 10, maxCloze = 10, topicQuestions = TOPIC_QUESTION_TARGET, filename = '', hints = {}, meta: givenMeta } = {},
+) {
+  const courseMeta = givenMeta || detectCourseMeta({ text, filename, hints });
+  const rawBlocks = toBlocks(text);
+  const firstHeading = rawBlocks.find((b) => b.type === 'heading');
+
+  // Remove title slide / course code / admin material BEFORE anything is mined.
+  const { blocks } = cleanBlocks(rawBlocks, courseMeta);
+  const sentences = blocksToSentences(blocks).filter((s) => tokenize(s.text).length >= 3 && !isAdminText(s.text, courseMeta));
   if (!sentences.length) {
-    throw new Error('Not enough readable text to build a reviewer. Add a few complete sentences.');
+    throw new Error('Not enough readable study content to build a reviewer. Add a few complete sentences (title pages and admin slides are ignored).');
   }
 
   const rng = seededRandom(hashString(text));
@@ -388,16 +363,13 @@ export function extractLocally(text, { maxCards = 24, maxQuiz = 10, maxCloze = 1
   const ranked = [...scored].sort((a, b) => b.score - a.score || a.index - b.index);
   const scoredByText = new Map(scored.map((s) => [s.text, s.score]));
 
-  const glossary = extractDefinitions(blocks, scored).slice(0, 30);
+  const glossary = extractDefinitions(blocks, scored, courseMeta).slice(0, 40);
 
   // Summary: top sentences (non-bullet preferred) in original reading order.
   const summaryCount = Math.min(5, Math.max(2, Math.round(sentences.length / 12)));
-  const summaryPicks = ranked
-    .filter((s) => !s.isBullet && s.wordCount >= 8 && s.wordCount <= 45)
-    .slice(0, summaryCount);
+  const summaryPicks = ranked.filter((s) => !s.isBullet && s.wordCount >= 8 && s.wordCount <= 45).slice(0, summaryCount);
   const summarySource = summaryPicks.length ? summaryPicks : ranked.slice(0, summaryCount);
   const summary = [...summarySource].sort((a, b) => a.index - b.index).map((s) => s.text).join(' ');
-
   const summarySet = new Set(summarySource.map((s) => s.text));
   const takeaways = ranked
     .filter((s) => !summarySet.has(s.text) && s.wordCount >= 6)
@@ -405,28 +377,64 @@ export function extractLocally(text, { maxCards = 24, maxQuiz = 10, maxCloze = 1
     .sort((a, b) => a.index - b.index)
     .map((s) => truncate(s.text, 220));
 
-  // Answer pool for blanks/MCQs: glossary terms (sans "(ABBR)" suffix), key bigrams and frequent unigrams.
+  // Answer pool: glossary terms (sans "(ABBR)"), key bigrams and frequent unigrams.
   const glossaryTerms = glossary.map((g) => g.term.replace(/\s*\([^)]*\)$/, ''));
   const strongPhrases = keyPhrases.filter((k) => k.key.includes(' ') || k.count >= 3).map((k) => k.term);
-  const keyTerms = [...new Set([...glossaryTerms, ...strongPhrases])];
+  const keyTerms = [...new Set([...glossaryTerms, ...strongPhrases])].filter((t) => !isCourseTitle(t, courseMeta) && !containsCourseCode(t, courseMeta));
 
   const sections = buildSections(blocks, scoredByText);
-  const flashcards = buildFlashcards(glossary, ranked, keyTerms, maxCards);
-  const quiz = buildQuiz(glossary, ranked, keyTerms, rng, maxQuiz);
-  const cloze = buildCloze(ranked, keyTerms, maxCloze);
+  const flashcards = buildFlashcards(glossary, ranked, keyTerms, maxCards, courseMeta);
+  const cloze = buildCloze(ranked, keyTerms, maxCloze, courseMeta);
 
-  const firstHeading = blocks.find((b) => b.type === 'heading');
+  // Topics, each with a bank of mixed-difficulty questions.
+  const nameChunk = (bs, i) => {
+    const sents = blocksToSentences(bs);
+    const top = rankKeyPhrases(buildKeywordIndex(sents), 1)[0];
+    return top ? capitalize(top.term) : `Topic ${i + 1}`;
+  };
+  const segments = buildTopicSegments(blocks, nameChunk);
+  const topics = segments.map((seg) => {
+    const segTexts = new Set([...seg.blocks.map((b) => b.text), ...seg.sentences.map((s) => s.text)]);
+    const segGlossary = glossary.filter((g) => segTexts.has(g.source));
+    const segScored = scoreSentences(seg.sentences, buildKeywordIndex(seg.sentences).freq);
+    const terms = topicTermsFor(seg.sentences, segGlossary, keyTerms).filter((t) => !isCourseTitle(t, courseMeta));
+    const questions = buildTopicQuestions({
+      sentences: segScored,
+      glossary: segGlossary,
+      allGlossary: glossary,
+      terms,
+      poolTerms: keyTerms,
+      meta: courseMeta,
+      count: topicQuestions,
+      rng: seededRandom(hashString(`${text.length}:${seg.title}`)),
+    });
+    return { id: seg.id, title: seg.title, excerpt: blocksToExcerpt(seg.blocks), questions };
+  });
+
+  // Mixed quiz: a balanced sample of every topic's questions.
+  const quiz = selectBalanced(
+    topics.flatMap((t) => t.questions),
+    maxQuiz,
+    rng,
+  );
+
+  // The set name may reuse the document's own title (minus any course code); it is never used as study content.
+  const titleCandidate = firstHeading ? stripCourseCodes(firstHeading.text) : '';
   return {
-    title: firstHeading ? truncate(firstHeading.text, 70) : truncate(keyPhrases[0]?.term ? capitalize(keyPhrases[0].term) : 'Study set', 70),
+    title: truncate(titleCandidate || (keyPhrases[0]?.term ? capitalize(keyPhrases[0].term) : 'Study set'), 70),
     studyGuide: {
       summary,
       takeaways,
       sections,
       glossary: glossary.map(({ term, definition }) => ({ term, definition })),
-      keyTerms: keyPhrases.slice(0, 14).map((k) => k.term),
+      keyTerms: keyPhrases.slice(0, 14).map((k) => k.term).filter((t) => !isCourseTitle(t, courseMeta)),
     },
     flashcards,
     quiz,
     cloze,
+    topics,
+    courseMeta,
   };
 }
+
+export { questionKey, uid };

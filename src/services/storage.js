@@ -23,11 +23,13 @@ export function emptyProgress() {
     cloze: {}, // clozeId → { correct: boolean, attempts: number }
     focusMinutes: 0, // from the Pomodoro timer
     pomodoros: 0,
+    // topicId → { attempts: [{ score, total, at, byDifficulty }], seen: { questionId: { correct, n } } }
+    topics: {},
   };
 }
 
 /** Build a new study set record. */
-export function createStudySet({ source, reviewer, meta }) {
+export function createStudySet({ source, reviewer, meta, courseMeta }) {
   const now = new Date().toISOString();
   const text = source.text || '';
   return {
@@ -43,6 +45,7 @@ export function createStudySet({ source, reviewer, meta }) {
       text: text.slice(0, MAX_STORED_SOURCE),
       truncated: text.length > MAX_STORED_SOURCE,
       stats: source.stats || computeStats(text),
+      courseMeta: courseMeta || { codes: [], titles: [] }, // identifies the course itself; kept out of questions
     },
     reviewer,
     meta: meta || { engine: 'local' },
@@ -139,6 +142,7 @@ function sanitizeSet(set) {
   const reviewer = normalizeReviewer(set.reviewer, set.title || 'Imported set');
   if (!reviewer.flashcards.length && !reviewer.quiz.length && !reviewer.studyGuide.summary) return null;
   const progress = { ...emptyProgress(), ...(set.progress || {}) };
+  if (!progress.topics || typeof progress.topics !== 'object') progress.topics = {};
   const now = new Date().toISOString();
   const text = typeof set.source?.text === 'string' ? set.source.text : '';
   return {
@@ -154,6 +158,7 @@ function sanitizeSet(set) {
       text,
       truncated: Boolean(set.source?.truncated),
       stats: set.source?.stats || computeStats(text),
+      courseMeta: set.source?.courseMeta || { codes: [], titles: [] },
     },
     reviewer,
     meta: set.meta || { engine: 'local' },

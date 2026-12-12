@@ -16,11 +16,13 @@ import {
   Sparkles,
   Cpu,
   Timer,
+  GraduationCap,
 } from 'lucide-react';
 import StudyGuide from './StudyGuide.jsx';
 import Flashcards from './Flashcards.jsx';
 import PracticeQuiz from './PracticeQuiz.jsx';
 import Tutor from './Tutor.jsx';
+import TopicLearning from './TopicLearning.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
 import Modal from '../common/Modal.jsx';
 import SourceStats from '../ingest/SourceStats.jsx';
@@ -31,6 +33,7 @@ import { generateReviewer } from '../../services/reviewerGenerator.js';
 const MODES = [
   { id: 'guide', label: 'Study Guide', icon: BookOpen },
   { id: 'cards', label: 'Flashcards', icon: Layers },
+  { id: 'learn', label: 'Learn', icon: GraduationCap },
   { id: 'quiz', label: 'Practice', icon: ListChecks },
   { id: 'tutor', label: 'Tutor', icon: MessagesSquare },
 ];
@@ -54,6 +57,18 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
       if (status) cards[cardId] = status;
       else delete cards[cardId];
       return { ...p, cards };
+    });
+
+  /** Store one finished topic round: attempt history + per-question seen/correct. */
+  const recordTopicAttempt = (topicId, attempt) =>
+    lib.updateProgress(set.id, (p) => {
+      const rec = p.topics?.[topicId] || { attempts: [], seen: {} };
+      const { correctById, ...summary } = attempt;
+      const seen = { ...rec.seen };
+      Object.entries(correctById).forEach(([qid, ok]) => {
+        seen[qid] = { correct: ok, n: (seen[qid]?.n || 0) + 1 };
+      });
+      return { ...p, topics: { ...p.topics, [topicId]: { attempts: [...rec.attempts, summary].slice(-30), seen } } };
     });
 
   const recordQuiz = ({ score, total, answers, full }) =>
@@ -84,9 +99,12 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
     if (!window.confirm('Regenerate this reviewer? New cards and questions replace the current ones and progress resets.')) return;
     setRegenerating(true);
     try {
-      const { reviewer: next, meta } = await generateReviewer(set.source.text);
+      const { reviewer: next, meta, courseMeta } = await generateReviewer(set.source.text, {
+        source: { name: set.source.name, meta: set.source.courseMeta },
+      });
       lib.updateSet(set.id, (s) => ({
         ...s,
+        source: { ...s.source, courseMeta },
         reviewer: { ...next, title: s.title },
         meta,
         progress: { ...emptyProgress(), focusMinutes: s.progress.focusMinutes, pomodoros: s.progress.pomodoros },
@@ -196,11 +214,12 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
       </div>
 
       {/* Progress overview */}
-      <div className="card mb-5 grid grid-cols-2 gap-4 p-4 lg:grid-cols-4">
+      <div className="card mb-5 grid grid-cols-2 gap-4 p-4 lg:grid-cols-5">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Overall</p>
           <p className="font-serif text-3xl font-semibold text-stone-900">{pct(progress.overall)}</p>
         </div>
+        <Stat label="Topics learned" value={`${progress.learning.started}/${progress.learning.topicCount} started`} progress={progress.learning.overall} />
         <Stat label="Cards mastered" value={`${progress.cardsMastered}/${progress.cardsTotal}`} progress={progress.cardMastery} />
         <Stat label="Best quiz score" value={progress.quizAttempts ? pct(progress.quizBest) : '—'} progress={progress.quizBest} />
         <Stat
@@ -238,6 +257,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
           onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {} }))}
         />
       )}
+      {mode === 'learn' && <TopicLearning set={set} lib={lib} onRecord={recordTopicAttempt} onNotify={onNotify} />}
       {mode === 'quiz' && (
         <PracticeQuiz
           key={set.id}
