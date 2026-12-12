@@ -97,6 +97,122 @@
   }
 }
 
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  @apply bg-stone-950 text-stone-200;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3 {
+  @apply text-stone-100;
+}
+
+html.dark :focus-visible {
+  @apply ring-offset-stone-950;
+}
+
+html.dark .card {
+  @apply border-stone-700 bg-stone-900;
+}
+
+html.dark .card-muted {
+  @apply border-stone-700 bg-stone-800;
+}
+
+html.dark .btn-secondary,
+html.dark .btn-danger,
+html.dark .pill {
+  @apply border-stone-600 bg-stone-800 text-stone-200;
+}
+
+html.dark .btn-secondary:hover,
+html.dark .btn-danger:hover,
+html.dark .pill:hover {
+  @apply bg-stone-700;
+}
+
+html.dark .btn-ghost {
+  @apply text-stone-300;
+}
+
+html.dark .btn-ghost:hover {
+  @apply bg-stone-800 text-stone-100;
+}
+
+html.dark .input {
+  @apply border-stone-600 bg-stone-900 text-stone-100 placeholder:text-stone-500;
+}
+
+html.dark .chip {
+  @apply border-ink-700 bg-ink-900 text-ink-100;
+}
+
+html.dark .tab {
+  @apply text-stone-300;
+}
+
+html.dark .tab-active {
+  @apply bg-stone-800 text-ink-100 ring-stone-600;
+}
+
+html.dark [class~="bg-paper"],
+html.dark [class~="bg-paper/90"],
+html.dark [class~="bg-white"],
+html.dark [class~="bg-white/90"],
+html.dark [class~="bg-stone-50"],
+html.dark [class~="bg-stone-50/60"],
+html.dark [class~="bg-stone-100"] {
+  @apply bg-stone-900;
+}
+
+html.dark [class~="bg-stone-200"],
+html.dark [class~="bg-stone-300"] {
+  @apply bg-stone-700;
+}
+
+html.dark [class~="text-stone-900"],
+html.dark [class~="text-stone-800"],
+html.dark [class~="text-stone-700"] {
+  @apply text-stone-100;
+}
+
+html.dark [class~="text-stone-600"],
+html.dark [class~="text-stone-500"] {
+  @apply text-stone-300;
+}
+
+html.dark [class~="text-stone-400"] {
+  @apply text-stone-400;
+}
+
+html.dark [class~="border-stone-200"],
+html.dark [class~="border-stone-300"] {
+  @apply border-stone-700;
+}
+
+html.dark [class~="border-stone-100"] {
+  @apply border-stone-800;
+}
+
+html.dark [class~="text-ink-700"],
+html.dark [class~="text-ink-800"],
+html.dark [class~="text-ink-900"] {
+  @apply text-ink-200;
+}
+
+html.dark [class~="bg-ink-50"],
+html.dark [class~="bg-ink-100"] {
+  @apply bg-ink-900;
+}
+
+html.dark [class~="border-ink-200"] {
+  @apply border-ink-700;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

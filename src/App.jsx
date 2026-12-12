@@ -23,6 +23,13 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('ai-reviewer:dark-mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [engineVersion, setEngineVersion] = useState(0); // bumps when AI settings change
   const [toast, setToast] = useState(null);
 
@@ -35,6 +42,15 @@ export default function App() {
   useEffect(() => {
     if (!activeSet && focusMode) setFocusMode(false);
   }, [activeSet, focusMode]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('ai-reviewer:dark-mode', String(darkMode));
+    } catch {
+      // Theme still works for this session when storage is unavailable.
+    }
+  }, [darkMode]);
 
   // Global keyboard shortcuts: `?` opens shortcuts modal; `Esc` exits Focus mode (when no dialog/menu is open).
   useEffect(() => {
@@ -106,6 +122,8 @@ export default function App() {
             focusMode={inFocus}
             onToggleFocus={() => setFocusMode((f) => !f)}
             onOpenShortcuts={() => setShortcutsOpen(true)}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((enabled) => !enabled)}
           />
         )}
 

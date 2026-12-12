@@ -1,4 +1,4 @@
-import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu, Maximize2 } from 'lucide-react';
+import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun } from 'lucide-react';
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
 
 export default function Header({
@@ -12,6 +12,8 @@ export default function Header({
   focusMode,
   onToggleFocus,
   onOpenShortcuts,
+  darkMode,
+  onToggleDarkMode,
 }) {
   const isAi = engine.mode === 'ai';
   return (
@@ -61,6 +63,15 @@ export default function Header({
             <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[11px] font-semibold leading-none">
               ?
             </span>
+          </button>
+          <button
+            className="btn-ghost h-8 w-8 p-0"
+            onClick={onToggleDarkMode}
+            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={darkMode}
+            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
           <button className="btn-ghost p-2" onClick={onOpenSettings} aria-label="AI settings" title="AI settings">
             <Settings className="h-4 w-4" />
