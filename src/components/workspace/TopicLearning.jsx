@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Play, Route, Plus, Loader2, Target, AlertTriangle, Wand2 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import TopicSession from './TopicSession.jsx';
@@ -11,12 +11,18 @@ import { generateTopicQuestions, buildTopicsForSet, MIN_TOPIC_QUESTIONS } from '
  * tracking. Start one topic, or run the whole learning path and finish with a
  * full progress report.
  */
-export default function TopicLearning({ set, lib, onRecord, onNotify, onAskTutor }) {
+export default function TopicLearning({ set, lib, onRecord, onNotify, onAskTutor, jumpRequest, onConsumeJump }) {
   const [session, setSession] = useState(null); // { queue: string[], mode: 'single' | 'path' }
   const [busyTopic, setBusyTopic] = useState(null);
   const [building, setBuilding] = useState(false);
   const topics = set.reviewer.topics || [];
   const learning = useMemo(() => learningProgress(set), [set]);
+
+  useEffect(() => {
+    if (!jumpRequest?.topicId || !topics.some((topic) => topic.id === jumpRequest.topicId)) return;
+    setSession({ queue: [jumpRequest.topicId], mode: 'single', nonce: jumpRequest.nonce });
+    onConsumeJump?.();
+  }, [jumpRequest, topics, onConsumeJump]);
 
   const updateTopics = (updater) =>
     lib.updateSet(set.id, (s) => ({ ...s, reviewer: { ...s.reviewer, topics: updater(s.reviewer.topics || []) } }));

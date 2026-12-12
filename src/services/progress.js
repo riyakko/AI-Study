@@ -202,6 +202,61 @@ export function progressTrend(set, dayCount = 7, now = new Date()) {
   }));
 }
 
+function localDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Rolling two-attempt mastery history for each topic across the last N days. */
+export function topicMasteryTrend(set, dayCount = 14, now = new Date()) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const days = Array.from({ length: dayCount }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (dayCount - index - 1));
+    return { date: localDateKey(date), label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) };
+  });
+  const firstDay = new Date(today);
+  firstDay.setDate(today.getDate() - (dayCount - 1));
+  firstDay.setHours(0, 0, 0, 0);
+  const endDay = new Date(today);
+  endDay.setHours(23, 59, 59, 999);
+
+  const topics = (set.reviewer.topics || []).map((topic) => {
+    const recent = [];
+    const pointsByDay = new Map();
+    const attempts = [...(set.progress.topics?.[topic.id]?.attempts || [])]
+      .filter((attempt) => Number.isFinite(Date.parse(attempt.at)))
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
+    attempts.forEach((attempt) => {
+      recent.push(ratio(attempt));
+      if (recent.length > 2) recent.shift();
+      const date = new Date(attempt.at);
+      if (date >= firstDay && date <= endDay) {
+        pointsByDay.set(localDateKey(date), recent.reduce((sum, score) => sum + score, 0) / recent.length);
+      }
+    });
+
+    const current = topicProgress(topic, set.progress);
+    return {
+      topicId: topic.id,
+      title: topic.title,
+      score: current.score,
+      points: days.flatMap((day, index) => (pointsByDay.has(day.date) ? [{ index, date: day.date, score: pointsByDay.get(day.date) }] : [])),
+    };
+  });
+  return { days, topics };
+}
+
+export function nextStudyRecommendation(set) {
+  const topic = learningProgress(set).nextUp;
+  if (!topic) return null;
+  let reason = 'This is your lowest-scoring topic. A quick round will help keep it fresh.';
+  if (!topic.attempts) reason = 'Not started yet. Begin here to cover every topic.';
+  else if (topic.score < 0.7) reason = `Recent mastery is ${pct(topic.score)}. Review this topic next.`;
+  return { topicId: topic.topicId, title: topic.title, reason };
+}
+
 export function pct(value) {
   return `${Math.round((value || 0) * 100)}%`;
 }

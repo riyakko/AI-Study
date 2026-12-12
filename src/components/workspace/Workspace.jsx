@@ -53,6 +53,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
 
   // Navigation requests from the interactive mastery bar or "Ask Tutor about this" buttons.
   const [cardJump, setCardJump] = useState(null);
+  const [learningJump, setLearningJump] = useState(null);
   const [quizJump, setQuizJump] = useState(null);
   const [practiceSubMode, setPracticeSubMode] = useState(set.reviewer.quiz.length ? 'mcq' : 'cloze');
   const [tutorDraft, setTutorDraft] = useState(null);
@@ -133,6 +134,11 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
   const jumpToDueCards = () => {
     setCardJump({ filter: 'due', nonce: Date.now() });
     setMode('cards');
+  };
+
+  const jumpToRecommendedTopic = (topicId) => {
+    setLearningJump({ topicId, nonce: Date.now() });
+    setMode('learn');
   };
 
   const jumpToQuiz = () => {
@@ -376,7 +382,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         </>
       )}
 
-      {!focusMode && <ProgressTrends set={set} />}
+      {!focusMode && <ProgressTrends set={set} onStudyNext={jumpToRecommendedTopic} />}
 
       {/* Mode tabs */}
       <nav
@@ -411,7 +417,17 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
           onAskTutor={askTutor}
         />
       )}
-      {mode === 'learn' && <TopicLearning set={set} lib={lib} onRecord={recordTopicAttempt} onNotify={onNotify} onAskTutor={askTutor} />}
+      {mode === 'learn' && (
+        <TopicLearning
+          set={set}
+          lib={lib}
+          onRecord={recordTopicAttempt}
+          onNotify={onNotify}
+          onAskTutor={askTutor}
+          jumpRequest={learningJump}
+          onConsumeJump={() => setLearningJump(null)}
+        />
+      )}
       {mode === 'quiz' && (
         <PracticeQuiz
           key={set.id}
