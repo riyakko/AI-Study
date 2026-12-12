@@ -106,7 +106,7 @@ export default function SettingsModal({ open, onClose, onSaved }) {
               type="password"
               autoComplete="off"
               className="input pl-9"
-              placeholder={envHasKey ? 'Using key from .env (leave blank to keep)' : 'sk-…'}
+              placeholder={envHasKey ? 'Using key from .env (leave blank to keep)' : form.provider === 'gemini' ? 'AIza…  (from Google AI Studio)' : 'sk-…'}
               value={form.apiKey}
               onChange={set('apiKey')}
             />

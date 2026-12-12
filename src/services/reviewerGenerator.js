@@ -352,6 +352,7 @@ async function aiTopicQuestions({ topic, count, glossary, meta, existing, signal
     messages: [{ role: 'user', content: buildTopicPrompt(topic, count, hint, meta, existing) }],
     maxTokens: 4500,
     temperature: 0.3,
+    json: true,
     signal,
   });
   const parsed = parseJsonFromModel(output);
@@ -435,6 +436,7 @@ export async function generateReviewer(text, { counts = DEFAULT_COUNTS, preferAi
       messages: [{ role: 'user', content: buildReviewerPrompt(body, counts, truncated, courseMeta) }],
       maxTokens: 8000,
       temperature: 0.2,
+      json: true,
       signal,
     });
     const aiRaw = normalizeReviewer(parseJsonFromModel(output), local.title);

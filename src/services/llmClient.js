@@ -13,6 +13,7 @@ const env = import.meta.env;
 export const PROVIDERS = {
   anthropic: { label: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-5-5' },
   openai: { label: 'OpenAI-compatible', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  gemini: { label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash' },
 };
 
 /** Settings saved from the in-app Settings dialog (may be empty). */
@@ -77,10 +78,11 @@ export class LlmError extends Error {
 
 /**
  * Send a chat completion request.
- * @param {{system?:string, messages:{role:'user'|'assistant', content:string}[], maxTokens?:number, temperature?:number, signal?:AbortSignal}} req
+ * @param {{system?:string, messages:{role:'user'|'assistant', content:string}[], maxTokens?:number, temperature?:number, json?:boolean, signal?:AbortSignal}} req
+ *   `json: true` asks Gemini for a JSON-only response (other providers rely on the prompt).
  * @returns {Promise<string>} assistant text
  */
-export async function chatComplete({ system, messages, maxTokens = 4096, temperature = 0.3, signal }) {
+export async function chatComplete({ system, messages, maxTokens = 4096, temperature = 0.3, json = false, signal }) {
   const config = getLlmConfig();
   if (!isLlmConfigured(config)) throw new LlmError('No LLM configured.');
 
@@ -90,7 +92,25 @@ export async function chatComplete({ system, messages, maxTokens = 4096, tempera
   let res;
   try {
     res =
-      config.provider === 'anthropic'
+      config.provider === 'gemini'
+        ? await fetch(`${config.baseUrl}/v1beta/models/${encodeURIComponent(config.model)}:generateContent`, {
+            method: 'POST',
+            signal: combinedSignal,
+            headers: {
+              'content-type': 'application/json',
+              ...(config.apiKey ? { 'x-goog-api-key': config.apiKey } : {}),
+            },
+            body: JSON.stringify({
+              ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+              contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+              generationConfig: {
+                temperature,
+                maxOutputTokens: maxTokens,
+                ...(json ? { responseMimeType: 'application/json' } : {}),
+              },
+            }),
+          })
+        : config.provider === 'anthropic'
         ? await fetch(`${config.baseUrl}/v1/messages`, {
             method: 'POST',
             signal: combinedSignal,
@@ -137,7 +157,9 @@ export async function chatComplete({ system, messages, maxTokens = 4096, tempera
       /* non-JSON error body */
     }
     const hint =
-      res.status === 401 || res.status === 403
+      res.status === 400 && config.provider === 'gemini'
+        ? 'Check your Gemini API key and model name.'
+        : res.status === 401 || res.status === 403
         ? 'Check your API key.'
         : res.status === 429
           ? 'Rate limited — try again shortly.'
@@ -148,10 +170,17 @@ export async function chatComplete({ system, messages, maxTokens = 4096, tempera
   }
 
   const data = await res.json();
-  const text =
-    config.provider === 'anthropic'
-      ? (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('')
-      : data.choices?.[0]?.message?.content || '';
+  let text;
+  if (config.provider === 'gemini') {
+    const candidate = data.candidates?.[0];
+    text = (candidate?.content?.parts || []).map((p) => p.text || '').join('');
+    if (!text && data.promptFeedback?.blockReason) throw new LlmError(`Gemini blocked the request (${data.promptFeedback.blockReason}).`);
+    if (!text && candidate?.finishReason === 'MAX_TOKENS') throw new LlmError('Gemini ran out of output tokens — try a shorter source or a faster model.');
+  } else if (config.provider === 'anthropic') {
+    text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  } else {
+    text = data.choices?.[0]?.message?.content || '';
+  }
   if (!text) throw new LlmError('The AI returned an empty response.');
   return text;
 }
