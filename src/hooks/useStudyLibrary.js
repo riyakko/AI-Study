@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLibrary, saveLibrary, emptyProgress } from '../services/storage.js';
+import { uid } from '../services/textUtils.js';
 
 /**
  * Central store for all study sets, persisted to localStorage.
@@ -74,6 +75,37 @@ export function useStudyLibrary() {
     [updateSet],
   );
 
+  const renameSet = useCallback(
+    (id, title) => {
+      const clean = title.trim();
+      if (!clean) return;
+      updateSet(id, (s) => ({ ...s, title: clean, reviewer: { ...s.reviewer, title: clean } }));
+    },
+    [updateSet],
+  );
+
+  const duplicateSet = useCallback((id) => {
+    const orig = latest.current.sets.find((s) => s.id === id);
+    if (!orig) return null;
+    const now = new Date().toISOString();
+    const copyTitle = `${orig.title} (Copy)`;
+    const created = {
+      ...orig,
+      id: uid('set'),
+      title: copyTitle,
+      createdAt: now,
+      updatedAt: now,
+      lastStudiedAt: now,
+      source: { ...orig.source },
+      reviewer: { ...orig.reviewer, title: copyTitle },
+      meta: { ...orig.meta },
+      progress: emptyProgress(),
+      chat: [],
+    };
+    setLibrary((lib) => ({ sets: [created, ...lib.sets], activeId: created.id }));
+    return created;
+  }, []);
+
   const deleteSet = useCallback((id) => {
     setLibrary((lib) => ({
       sets: lib.sets.filter((s) => s.id !== id),
@@ -93,6 +125,8 @@ export function useStudyLibrary() {
     updateSet,
     updateProgress,
     resetProgress,
+    renameSet,
+    duplicateSet,
     deleteSet,
     clearAll,
   };

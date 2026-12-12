@@ -117,7 +117,7 @@ export default function PomodoroTimer({ onFocusComplete, onNotify }) {
         aria-label="Pomodoro timer"
       >
         <Timer className="h-4 w-4" />
-        <span className={running ? '' : 'hidden sm:inline'}>{running || remaining !== total ? fmt(remaining) : 'Focus'}</span>
+        <span className={running ? '' : 'hidden sm:inline'}>{running || remaining !== total ? fmt(remaining) : 'Timer'}</span>
       </button>
 
       {open && (

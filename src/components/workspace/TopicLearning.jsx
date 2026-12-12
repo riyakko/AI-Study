@@ -11,7 +11,7 @@ import { generateTopicQuestions, buildTopicsForSet, MIN_TOPIC_QUESTIONS } from '
  * tracking. Start one topic, or run the whole learning path and finish with a
  * full progress report.
  */
-export default function TopicLearning({ set, lib, onRecord, onNotify }) {
+export default function TopicLearning({ set, lib, onRecord, onNotify, onAskTutor }) {
   const [session, setSession] = useState(null); // { queue: string[], mode: 'single' | 'path' }
   const [busyTopic, setBusyTopic] = useState(null);
   const [building, setBuilding] = useState(false);
@@ -57,6 +57,7 @@ export default function TopicLearning({ set, lib, onRecord, onNotify }) {
         mode={session.mode}
         onRecord={onRecord}
         onExit={() => setSession(null)}
+        onAskTutor={onAskTutor}
       />
     );
   }
@@ -120,12 +121,13 @@ export default function TopicLearning({ set, lib, onRecord, onNotify }) {
                     <h3 className="font-sans text-base font-semibold text-stone-900">{topic.title}</h3>
                     <LevelBadge level={p.level} />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-400">
                     <span>{topic.questions.length} questions</span>
                     <DifficultyMix questions={topic.questions} />
                     {p.attempts > 0 && (
                       <span>
-                        {p.attempts} round{p.attempts === 1 ? '' : 's'} · best {pct(p.best)} · {p.secure}/{topic.questions.length} questions secured
+                        {p.attempts} round{p.attempts === 1 ? '' : 's'} · best{' '}
+                        <span className="font-medium text-stone-600">{pct(p.best)}</span> · {p.secure}/{topic.questions.length} secured
                       </span>
                     )}
                     {p.change !== null && <DeltaBadge delta={p.change} />}

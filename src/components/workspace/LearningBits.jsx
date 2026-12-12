@@ -38,17 +38,26 @@ export function DeltaBadge({ delta }) {
   );
 }
 
-/** Count of questions per difficulty as small chips. */
+/** Count of questions per difficulty as subtle chips. */
 export function DifficultyMix({ questions }) {
   const counts = { easy: 0, medium: 0, hard: 0 };
   questions.forEach((q) => {
     counts[q.difficulty] = (counts[q.difficulty] || 0) + 1;
   });
   return (
-    <span className="flex flex-wrap gap-1.5 text-[11px] text-stone-500">
-      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800">{counts.easy} easy</span>
-      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{counts.medium} medium</span>
-      <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-800">{counts.hard} hard</span>
+    <span className="flex flex-wrap gap-1 text-[11px] text-stone-500">
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50/70 px-2 py-0.5 text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+        {counts.easy} easy
+      </span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 px-2 py-0.5 text-amber-800 ring-1 ring-inset ring-amber-200/70">
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+        {counts.medium} medium
+      </span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50/70 px-2 py-0.5 text-rose-700 ring-1 ring-inset ring-rose-200/70">
+        <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+        {counts.hard} hard
+      </span>
     </span>
   );
 }

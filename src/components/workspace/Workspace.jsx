@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   BookOpen,
   Layers,
@@ -17,6 +17,8 @@ import {
   Cpu,
   Timer,
   GraduationCap,
+  Info,
+  Minimize2,
 } from 'lucide-react';
 import StudyGuide from './StudyGuide.jsx';
 import Flashcards from './Flashcards.jsx';
@@ -39,13 +41,20 @@ const MODES = [
 ];
 
 /** The study workspace for one set: header, progress, mode tabs and the active mode. */
-export default function Workspace({ set, lib, onNotify, engineVersion }) {
+export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts }) {
   const [mode, setMode] = useState('guide');
   const [menuOpen, setMenuOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [weightInfoOpen, setWeightInfoOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(set.title);
   const [regenerating, setRegenerating] = useState(false);
+
+  // Navigation requests from the interactive mastery bar or "Ask Tutor about this" buttons.
+  const [cardJump, setCardJump] = useState(null);
+  const [quizJump, setQuizJump] = useState(null);
+  const [practiceSubMode, setPracticeSubMode] = useState(set.reviewer.quiz.length ? 'mcq' : 'cloze');
+  const [tutorDraft, setTutorDraft] = useState(null);
 
   const progress = useMemo(() => computeProgress(set), [set]);
   const { reviewer } = set;
@@ -90,6 +99,27 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
     setEditingTitle(false);
   };
 
+  const askTutor = useCallback((promptText) => {
+    setTutorDraft({ text: promptText, nonce: Date.now() });
+    setMode('tutor');
+  }, []);
+
+  const jumpToCards = () => {
+    const filter = progress.cardsLearning > 0 ? 'learning' : progress.cardsUnseen > 0 ? 'unseen' : 'all';
+    setCardJump({ filter, nonce: Date.now() });
+    setMode('cards');
+  };
+
+  const jumpToQuiz = () => {
+    setQuizJump({ subMode: 'mcq', focusMissed: true, nonce: Date.now() });
+    setMode('quiz');
+  };
+
+  const jumpToRecall = () => {
+    setQuizJump({ subMode: 'cloze', focusUnmastered: true, nonce: Date.now() });
+    setMode('quiz');
+  };
+
   const regenerate = async () => {
     setMenuOpen(false);
     if (!set.source.text) {
@@ -123,115 +153,200 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
       : { icon: Sparkles, text: `${set.meta?.engine === 'hybrid' ? 'AI + local' : 'AI'}${set.meta?.model ? ` · ${set.meta.model}` : ''}` };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
-      {/* Title row */}
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          {editingTitle ? (
-            <form
-              className="flex items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                saveTitle();
-              }}
-            >
-              <input
-                className="input max-w-lg font-serif text-xl"
-                value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                autoFocus
-                onBlur={saveTitle}
-                aria-label="Study set title"
-              />
-              <button className="btn-secondary p-2" aria-label="Save title">
-                <Check className="h-4 w-4" />
+    <div className={`mx-auto max-w-6xl px-4 sm:px-6 ${focusMode ? 'py-4' : 'py-6 lg:py-8'}`}>
+      {focusMode ? (
+        <div className="mb-3 flex items-center justify-between gap-3 border-b border-stone-200/80 pb-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="rounded-full bg-ink-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-700 ring-1 ring-ink-200">
+              Focus
+            </span>
+            <h1 className="truncate font-sans text-sm font-semibold text-stone-800 sm:text-base">{set.title}</h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenShortcuts && (
+              <button
+                className="btn-ghost h-8 w-8 p-0"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+              >
+                <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[11px] font-semibold leading-none">
+                  ?
+                </span>
               </button>
-            </form>
-          ) : (
-            <button
-              className="group flex items-center gap-2 text-left"
-              onClick={() => {
-                setTitleDraft(set.title);
-                setEditingTitle(true);
-              }}
-            >
-              <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{set.title}</h1>
-              <Pencil className="h-4 w-4 text-stone-300 group-hover:text-stone-500" />
-            </button>
-          )}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
-            <span className="pill">
-              <FileText className="h-3.5 w-3.5 text-stone-400" /> {set.source.name}
-            </span>
-            <span className="pill">
-              <engineBadge.icon className="h-3.5 w-3.5 text-stone-400" /> {engineBadge.text}
-            </span>
-            {set.progress.focusMinutes > 0 && (
-              <span className="pill">
-                <Timer className="h-3.5 w-3.5 text-stone-400" /> {set.progress.focusMinutes} focus min
-              </span>
             )}
+            <button className="btn-secondary btn-sm" onClick={onExitFocus} title="Exit Focus mode (Esc)">
+              <Minimize2 className="h-3.5 w-3.5" />
+              <span>Exit Focus</span>
+              <kbd className="hidden rounded border border-stone-300 bg-stone-50 px-1 py-0.5 font-sans text-[10px] text-stone-500 sm:inline">
+                Esc
+              </kbd>
+            </button>
           </div>
         </div>
-
-        <div className="relative flex items-center gap-2">
-          <button className="btn-secondary btn-sm" onClick={() => exportStudySet(set)}>
-            <Download className="h-4 w-4" /> <span className="hidden sm:inline">Export</span>
-          </button>
-          <button className="btn-secondary btn-sm" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> <span className="hidden sm:inline">Print summary</span>
-          </button>
-          <button className="btn-secondary btn-sm px-2" onClick={() => setMenuOpen((o) => !o)} aria-label="More actions" aria-expanded={menuOpen}>
-            {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
-          </button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-              <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-stone-200 bg-white p-1 shadow-xl" role="menu">
-                <MenuItem icon={FileText} onClick={() => { setMenuOpen(false); setSourceOpen(true); }}>
-                  View source text
-                </MenuItem>
-                <MenuItem icon={RefreshCw} onClick={regenerate} disabled={regenerating}>
-                  Regenerate reviewer
-                </MenuItem>
-                <MenuItem
-                  icon={RotateCcw}
-                  danger
-                  onClick={() => {
-                    setMenuOpen(false);
-                    if (window.confirm('Reset all progress (card statuses, quiz scores, recall results and chat) for this set?')) {
-                      lib.resetProgress(set.id);
-                      onNotify('Progress reset.', 'success');
-                    }
+      ) : (
+        <>
+          {/* Title row */}
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {editingTitle ? (
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveTitle();
                   }}
                 >
-                  Reset progress
-                </MenuItem>
+                  <input
+                    className="input max-w-lg font-serif text-xl"
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    autoFocus
+                    onBlur={saveTitle}
+                    aria-label="Study set title"
+                  />
+                  <button className="btn-secondary p-2" aria-label="Save title">
+                    <Check className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  className="group flex items-center gap-2 text-left"
+                  onClick={() => {
+                    setTitleDraft(set.title);
+                    setEditingTitle(true);
+                  }}
+                >
+                  <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{set.title}</h1>
+                  <Pencil className="h-4 w-4 text-stone-300 group-hover:text-stone-500" />
+                </button>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                <span className="pill">
+                  <FileText className="h-3.5 w-3.5 text-stone-400" /> {set.source.name}
+                </span>
+                <span className="pill">
+                  <engineBadge.icon className="h-3.5 w-3.5 text-stone-400" /> {engineBadge.text}
+                </span>
+                {set.progress.focusMinutes > 0 && (
+                  <span className="pill">
+                    <Timer className="h-3.5 w-3.5 text-stone-400" /> {set.progress.focusMinutes} focus min
+                  </span>
+                )}
               </div>
-            </>
-          )}
-        </div>
-      </div>
+            </div>
 
-      {/* Progress overview */}
-      <div className="card mb-5 grid grid-cols-2 gap-4 p-4 lg:grid-cols-5">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Overall</p>
-          <p className="font-serif text-3xl font-semibold text-stone-900">{pct(progress.overall)}</p>
-        </div>
-        <Stat label="Topics learned" value={`${progress.learning.started}/${progress.learning.topicCount} started`} progress={progress.learning.overall} />
-        <Stat label="Cards mastered" value={`${progress.cardsMastered}/${progress.cardsTotal}`} progress={progress.cardMastery} />
-        <Stat label="Best quiz score" value={progress.quizAttempts ? pct(progress.quizBest) : '—'} progress={progress.quizBest} />
-        <Stat
-          label="Recall correct"
-          value={`${progress.clozeCorrect}/${progress.clozeTotal}`}
-          progress={progress.clozeTotal ? progress.clozeCorrect / progress.clozeTotal : 0}
-          tone="green"
-        />
-      </div>
+            <div className="relative flex items-center gap-2">
+              <button className="btn-secondary btn-sm" onClick={() => exportStudySet(set)}>
+                <Download className="h-4 w-4" /> <span className="hidden sm:inline">Export</span>
+              </button>
+              <button className="btn-secondary btn-sm" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" /> <span className="hidden sm:inline">Print summary</span>
+              </button>
+              <button className="btn-secondary btn-sm px-2" onClick={() => setMenuOpen((o) => !o)} aria-label="More actions" aria-expanded={menuOpen}>
+                {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+              </button>
+              {menuOpen && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+                  <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-stone-200 bg-white p-1 shadow-xl" role="menu">
+                    <MenuItem icon={FileText} onClick={() => { setMenuOpen(false); setSourceOpen(true); }}>
+                      View source text
+                    </MenuItem>
+                    <MenuItem icon={RefreshCw} onClick={regenerate} disabled={regenerating}>
+                      Regenerate reviewer
+                    </MenuItem>
+                    <MenuItem
+                      icon={RotateCcw}
+                      danger
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (window.confirm('Reset all progress (card statuses, quiz scores, recall results and chat) for this set?')) {
+                          lib.resetProgress(set.id);
+                          onNotify('Progress reset.', 'success');
+                        }
+                      }}
+                    >
+                      Reset progress
+                    </MenuItem>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Interactive mastery overview */}
+          <div className="card mb-5 grid grid-cols-2 gap-3 p-4 lg:grid-cols-5">
+            <div className="relative col-span-2 flex flex-col justify-between border-b border-stone-100 pb-3 lg:col-span-1 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-3">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Overall</p>
+                <button
+                  type="button"
+                  onClick={() => setWeightInfoOpen((o) => !o)}
+                  onBlur={() => setWeightInfoOpen(false)}
+                  aria-label="How overall mastery is calculated"
+                  aria-expanded={weightInfoOpen}
+                  title="Weighted average: Topics ×3, Flashcards ×2, Mixed quiz ×1, Active recall ×1 (for available sections)"
+                  className="rounded-full p-0.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="font-serif text-3xl font-semibold text-stone-900">{pct(progress.overall)}</p>
+              <p className="mt-1 text-[11px] text-stone-400">Topics 3× · Cards 2× · Quiz 1× · Recall 1×</p>
+              {weightInfoOpen && (
+                <div className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-stone-200 bg-white p-3 text-xs text-stone-600 shadow-lg">
+                  <p className="font-semibold text-stone-800">Overall mastery formula</p>
+                  <p className="mt-1 leading-relaxed">
+                    Weighted average across available sections: <strong>Topics ×3</strong>, <strong>Flashcards ×2</strong>,{' '}
+                    <strong>Mixed quiz ×1</strong>, and <strong>Active recall ×1</strong>.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <Stat
+              label="Topics learned"
+              value={`${progress.learning.started}/${progress.learning.topicCount} started`}
+              progress={progress.learning.overall}
+              active={mode === 'learn'}
+              hint="Open Learn"
+              onClick={() => setMode('learn')}
+            />
+            <Stat
+              label="Cards mastered"
+              value={`${progress.cardsMastered}/${progress.cardsTotal}`}
+              progress={progress.cardMastery}
+              active={mode === 'cards'}
+              hint={progress.cardsLearning > 0 ? 'Review learning cards' : 'Open Flashcards'}
+              onClick={jumpToCards}
+            />
+            <Stat
+              label="Best quiz score"
+              value={progress.quizAttempts ? pct(progress.quizBest) : '—'}
+              progress={progress.quizBest}
+              active={mode === 'quiz' && practiceSubMode === 'mcq'}
+              hint="Open Mixed quiz"
+              onClick={jumpToQuiz}
+            />
+            <Stat
+              label="Recall correct"
+              value={`${progress.clozeCorrect}/${progress.clozeTotal}`}
+              progress={progress.clozeTotal ? progress.clozeCorrect / progress.clozeTotal : 0}
+              tone="green"
+              active={mode === 'quiz' && practiceSubMode === 'cloze'}
+              hint="Review Active recall"
+              onClick={jumpToRecall}
+            />
+          </div>
+        </>
+      )}
 
       {/* Mode tabs */}
-      <nav className="sticky top-14 z-10 -mx-4 mb-5 bg-paper/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0" aria-label="Study modes">
+      <nav
+        className={`sticky z-10 -mx-4 mb-5 bg-paper/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0 ${focusMode ? 'top-0' : 'top-14'}`}
+        aria-label="Study modes"
+      >
         <div className="flex gap-1 overflow-x-auto rounded-xl bg-stone-100 p-1" role="tablist">
           {MODES.map(({ id, label, icon: Icon }) => (
             <button
@@ -255,9 +370,11 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
           statuses={set.progress.cards}
           onSetStatus={setCardStatus}
           onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {} }))}
+          jumpFilter={cardJump}
+          onAskTutor={askTutor}
         />
       )}
-      {mode === 'learn' && <TopicLearning set={set} lib={lib} onRecord={recordTopicAttempt} onNotify={onNotify} />}
+      {mode === 'learn' && <TopicLearning set={set} lib={lib} onRecord={recordTopicAttempt} onNotify={onNotify} onAskTutor={askTutor} />}
       {mode === 'quiz' && (
         <PracticeQuiz
           key={set.id}
@@ -267,6 +384,10 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
           onQuizFinished={recordQuiz}
           onClozeResult={recordCloze}
           onResetCloze={() => lib.updateProgress(set.id, (p) => ({ ...p, cloze: {} }))}
+          jumpRequest={quizJump}
+          onConsumeJump={() => setQuizJump(null)}
+          onSubModeChange={setPracticeSubMode}
+          onAskTutor={askTutor}
         />
       )}
       {mode === 'tutor' && (
@@ -276,6 +397,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
           onNotify={onNotify}
           onAppendMessages={(msgs) => lib.updateSet(set.id, (s) => ({ ...s, chat: [...s.chat, ...msgs].slice(-100) }))}
           onClearChat={() => lib.updateSet(set.id, (s) => ({ ...s, chat: [] }))}
+          draftRequest={tutorDraft}
         />
       )}
 
@@ -283,7 +405,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
         <SourceStats stats={set.source.stats} pages={set.source.pages} compact />
         {set.source.truncated && (
           <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-            {set.source.text ? 'Only the first part of this source is stored to save space.' : 'The source text was removed to free storage. Cards and progress are intact.'}
+            {set.source.text ? 'Only the first part of this source is stored to save space.' : 'The source text was removed to free storage. Decks and progress are intact.'}
           </p>
         )}
         <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-stone-200 bg-stone-50 p-4 font-mono text-[12.5px] leading-relaxed text-stone-700">
@@ -294,15 +416,24 @@ export default function Workspace({ set, lib, onNotify, engineVersion }) {
   );
 }
 
-function Stat({ label, value, progress, tone = 'ink' }) {
+function Stat({ label, value, progress, tone = 'ink', onClick, active, hint }) {
   return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
+    <button
+      type="button"
+      onClick={onClick}
+      title={hint}
+      className={`group flex flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
+        active
+          ? 'border-ink-200 bg-ink-50/40'
+          : 'border-transparent hover:border-stone-200 hover:bg-stone-50'
+      }`}
+    >
+      <div className="flex w-full items-baseline justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-stone-500 group-hover:text-ink-700">{label}</p>
         <p className="text-sm font-semibold tabular-nums text-stone-800">{value}</p>
       </div>
-      <ProgressBar value={progress} tone={tone} size="sm" className="mt-2" ariaLabel={label} />
-    </div>
+      <ProgressBar value={progress} tone={tone} size="sm" className="mt-2 w-full" ariaLabel={label} />
+    </button>
   );
 }
 

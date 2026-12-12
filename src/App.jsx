@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import Header from './components/layout/Header.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import NewSetView from './components/ingest/NewSetView.jsx';
 import Workspace from './components/workspace/Workspace.jsx';
 import SettingsModal from './components/common/SettingsModal.jsx';
+import ShortcutsModal from './components/common/ShortcutsModal.jsx';
 import PrintableSummary from './components/common/PrintableSummary.jsx';
 import Toast from './components/common/Toast.jsx';
 import { useStudyLibrary } from './hooks/useStudyLibrary.js';
@@ -20,6 +21,8 @@ export default function App() {
   const { activeSet } = lib;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [engineVersion, setEngineVersion] = useState(0); // bumps when AI settings change
   const [toast, setToast] = useState(null);
 
@@ -27,6 +30,33 @@ export default function App() {
 
   const notify = useCallback((message, tone = 'info') => setToast({ message, tone, id: Date.now() }), []);
   const dismissToast = useCallback(() => setToast(null), []);
+
+  // Leave Focus mode if there is no active set.
+  useEffect(() => {
+    if (!activeSet && focusMode) setFocusMode(false);
+  }, [activeSet, focusMode]);
+
+  // Global keyboard shortcuts: `?` opens shortcuts modal; `Esc` exits Focus mode (when no dialog/menu is open).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      const editing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
+      if (e.key === '?' && !editing) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+        return;
+      }
+      if (e.key === 'Escape' && focusMode) {
+        // Let open dialogs close first before exiting Focus mode.
+        if (document.querySelector('[role="dialog"]')) return;
+        e.preventDefault();
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusMode]);
 
   const handleImported = useCallback(
     (set) => {
@@ -59,19 +89,27 @@ export default function App() {
     [activeSet, lib],
   );
 
+  const inFocus = Boolean(focusMode && activeSet);
+
   return (
     <>
       <div className="flex min-h-screen flex-col print:hidden">
-        <Header
-          engine={engine}
-          onNew={() => lib.selectSet(null)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onToggleSidebar={() => setSidebarOpen((o) => !o)}
-          onFocusComplete={handleFocusComplete}
-          onNotify={(m) => notify(m, 'info')}
-        />
+        {!inFocus && (
+          <Header
+            engine={engine}
+            onNew={() => lib.selectSet(null)}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onToggleSidebar={() => setSidebarOpen((o) => !o)}
+            onFocusComplete={handleFocusComplete}
+            onNotify={(m) => notify(m, 'info')}
+            hasActiveSet={Boolean(activeSet)}
+            focusMode={inFocus}
+            onToggleFocus={() => setFocusMode((f) => !f)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
+        )}
 
-        {lib.storageIssue && (
+        {!inFocus && lib.storageIssue && (
           <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900" role="alert">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="flex-1">{lib.storageIssue}</p>
@@ -82,21 +120,44 @@ export default function App() {
         )}
 
         <div className="flex flex-1">
-          <Sidebar
-            sets={lib.sets}
-            activeId={activeSet?.id}
-            onSelect={lib.selectSet}
-            onDelete={(id) => {
-              lib.deleteSet(id);
-              notify('Study set deleted.', 'success');
-            }}
-            onImportFile={importFromFile}
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-          />
+          {!inFocus && (
+            <Sidebar
+              sets={lib.sets}
+              activeId={activeSet?.id}
+              onSelect={lib.selectSet}
+              onRename={(id, title) => {
+                lib.renameSet(id, title);
+                notify('Study set renamed.', 'success');
+              }}
+              onDuplicate={(id) => {
+                const copy = lib.duplicateSet(id);
+                if (copy) notify(`Duplicated “${copy.title}”.`, 'success');
+              }}
+              onResetProgress={(id) => {
+                lib.resetProgress(id);
+                notify('Progress reset.', 'success');
+              }}
+              onDelete={(id) => {
+                lib.deleteSet(id);
+                notify('Study set deleted.', 'success');
+              }}
+              onImportFile={importFromFile}
+              open={sidebarOpen}
+              onClose={() => setSidebarOpen(false)}
+            />
+          )}
           <main className="min-w-0 flex-1">
             {activeSet ? (
-              <Workspace key={activeSet.id} set={activeSet} lib={lib} onNotify={notify} engineVersion={engineVersion} />
+              <Workspace
+                key={activeSet.id}
+                set={activeSet}
+                lib={lib}
+                onNotify={notify}
+                engineVersion={engineVersion}
+                focusMode={inFocus}
+                onExitFocus={() => setFocusMode(false)}
+                onOpenShortcuts={() => setShortcutsOpen(true)}
+              />
             ) : (
               <NewSetView
                 onCreated={(set) => {
@@ -122,6 +183,7 @@ export default function App() {
           notify('AI settings saved.', 'success');
         }}
       />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <Toast toast={toast} onDismiss={dismissToast} />
     </>
   );

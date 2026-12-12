@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Shuffle, RotateCcw, CheckCircle2, CircleDashed, Keyboard, ListRestart } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Shuffle,
+  RotateCcw,
+  CheckCircle2,
+  CircleDashed,
+  Keyboard,
+  ListRestart,
+  MessagesSquare,
+} from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import { shuffle } from '../../services/textUtils.js';
 
@@ -14,7 +24,7 @@ const FILTERS = [
  * Interactive 3D flip flashcards.
  * Keys: Space/Enter flip · ←/→ navigate · 1 still learning · 2 mastered · S shuffle.
  */
-export default function Flashcards({ cards, statuses, onSetStatus, onResetStatuses }) {
+export default function Flashcards({ cards, statuses, onSetStatus, onResetStatuses, jumpFilter, onAskTutor }) {
   const [filter, setFilter] = useState('all');
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [index, setIndex] = useState(0);
@@ -26,6 +36,14 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
     setIndex(0);
     setFlipped(false);
   }, [cards]);
+
+  // Apply filter requested from the interactive mastery bar.
+  useEffect(() => {
+    if (!jumpFilter?.filter) return;
+    setFilter(jumpFilter.filter);
+    setIndex(0);
+    setFlipped(false);
+  }, [jumpFilter]);
 
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const visible = useMemo(
@@ -112,8 +130,8 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
       {/* Mastery header */}
       <div className="card mb-4 p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-medium text-stone-800">
-            Mastery <span className="tabular-nums text-stone-500">· {mastered}/{cards.length} cards</span>
+          <span className="font-semibold text-stone-900">
+            Mastery <span className="font-normal tabular-nums text-stone-400">· {mastered}/{cards.length} cards</span>
           </span>
           <span className="flex gap-3 text-xs text-stone-500">
             <span className="flex items-center gap-1">
@@ -211,7 +229,7 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
           </div>
 
           {/* Controls */}
-          <div className="mt-4 flex items-center justify-between gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button className="btn-secondary px-3" onClick={() => go(-1)} aria-label="Previous card (Left arrow)">
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -239,6 +257,22 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
+
+          {onAskTutor && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                className="btn-ghost btn-sm text-ink-700 hover:bg-ink-50"
+                onClick={() =>
+                  onAskTutor(
+                    `Help me understand this flashcard and give a concise example:\n\nFront: ${card.front}\nBack: ${card.back}`,
+                  )
+                }
+              >
+                <MessagesSquare className="h-3.5 w-3.5" /> Ask Tutor about this
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <div className="card p-10 text-center">
@@ -262,10 +296,10 @@ function CardMeta({ index, total, tag, status, side }) {
   return (
     <div className="mb-2 flex items-center justify-between text-xs">
       <span className="font-medium uppercase tracking-wide text-stone-400">
-        {side} · {index + 1}/{total}
+        {side} <span className="font-normal tabular-nums">· {index + 1}/{total}</span>
       </span>
       <span className="flex items-center gap-2">
-        {tag && <span className="max-w-[160px] truncate rounded-md bg-stone-100 px-2 py-0.5 text-stone-500">{tag}</span>}
+        {tag && <span className="max-w-[160px] truncate rounded-md bg-stone-100/80 px-2 py-0.5 text-[11px] text-stone-400">{tag}</span>}
         {status === 'mastered' && <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">Mastered</span>}
         {status === 'learning' && <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-800">Learning</span>}
       </span>

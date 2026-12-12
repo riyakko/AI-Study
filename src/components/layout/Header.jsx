@@ -1,7 +1,18 @@
-import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu } from 'lucide-react';
+import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu, Maximize2 } from 'lucide-react';
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
 
-export default function Header({ engine, onNew, onOpenSettings, onToggleSidebar, onFocusComplete, onNotify }) {
+export default function Header({
+  engine,
+  onNew,
+  onOpenSettings,
+  onToggleSidebar,
+  onFocusComplete,
+  onNotify,
+  hasActiveSet,
+  focusMode,
+  onToggleFocus,
+  onOpenShortcuts,
+}) {
   const isAi = engine.mode === 'ai';
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-paper/90 backdrop-blur">
@@ -28,9 +39,30 @@ export default function Header({ engine, onNew, onOpenSettings, onToggleSidebar,
           <span className="max-w-[220px] truncate">{engine.label}</span>
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {hasActiveSet && (
+            <button
+              className={`btn-secondary btn-sm ${focusMode ? 'border-ink-300 bg-ink-50 text-ink-800' : ''}`}
+              onClick={onToggleFocus}
+              aria-pressed={focusMode}
+              title="Distraction-free Focus mode"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Focus</span>
+            </button>
+          )}
           <PomodoroTimer onFocusComplete={onFocusComplete} onNotify={onNotify} />
-          <button className="btn-ghost p-2" onClick={onOpenSettings} aria-label="AI settings">
+          <button
+            className="btn-ghost h-8 w-8 p-0"
+            onClick={onOpenShortcuts}
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+          >
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-[11px] font-semibold leading-none">
+              ?
+            </span>
+          </button>
+          <button className="btn-ghost p-2" onClick={onOpenSettings} aria-label="AI settings" title="AI settings">
             <Settings className="h-4 w-4" />
           </button>
           <button className="btn-primary btn-sm" onClick={onNew}>

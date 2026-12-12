@@ -24,7 +24,7 @@ export function selectSession(topic, progress, size = SESSION_SIZE) {
  * Each finished topic is recorded immediately; the last screen shows the
  * full progress report.
  */
-export default function TopicSession({ set, queue, mode, onRecord, onExit }) {
+export default function TopicSession({ set, queue, mode, onRecord, onExit, onAskTutor }) {
   const [topics] = useState(() => queue.map((id) => set.reviewer.topics.find((t) => t.id === id)).filter(Boolean));
   const before = useRef(learningProgress(set));
   const [qi, setQi] = useState(0);
@@ -213,6 +213,7 @@ export default function TopicSession({ set, queue, mode, onRecord, onExit }) {
         total={questions.length}
         eyebrow={topic.title}
         score={score}
+        onAskTutor={onAskTutor}
       />
     </div>
   );

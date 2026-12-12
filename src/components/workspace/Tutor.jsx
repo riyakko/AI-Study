@@ -9,7 +9,7 @@ import { describeEngine } from '../../services/llmClient.js';
  * Chat history is stored on the set (persisted); the offline tutor's drill
  * state (current question, score) lives in component state.
  */
-export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, engineVersion }) {
+export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, engineVersion, draftRequest }) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [tutorState, setTutorState] = useState({});
@@ -25,6 +25,20 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
 
   // Reset offline drill state when switching study sets or AI settings.
   useEffect(() => setTutorState({}), [set.id, engineVersion]);
+
+  // Pre-fill prompt when handed off from a quiz question, recall item, or flashcard.
+  useEffect(() => {
+    if (!draftRequest?.text) return;
+    setInput(draftRequest.text);
+    const id = requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [draftRequest]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -143,8 +157,8 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
           <textarea
             id="tutor-input"
             ref={inputRef}
-            rows={1}
-            className="input max-h-32 min-h-[42px] resize-none"
+            rows={Math.min(5, Math.max(1, input.split('\n').length))}
+            className="input max-h-36 min-h-[42px] resize-none"
             placeholder={tutorState.pending ? 'Type your answer…' : 'Ask about your notes…'}
             value={input}
             onChange={(e) => setInput(e.target.value)}
