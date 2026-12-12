@@ -11,6 +11,7 @@
 import { normalizeText } from './textUtils.js';
 import { isStudySetExport } from './storage.js';
 import { parseDocx, parsePptx } from './officeParser.js';
+import { buildSourceReferences } from './sourceReferences.js';
 
 export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.markdown', '.csv', '.json'];
 export const ACCEPT_ATTR =
@@ -48,12 +49,21 @@ export async function parseFile(file, onProgress) {
         `No readable text found in “${file.name}”.${ext === '.pptx' ? ' (Slides that are only images need OCR or pasted text.)' : ''}`,
       );
     }
-    return { kind: 'text', text: parsed.text, name: file.name, type: ext.slice(1), pages: parsed.pages, meta: parsed.meta, frontMatter: parsed.frontMatter };
+    return {
+      kind: 'text',
+      text: parsed.text,
+      name: file.name,
+      type: ext.slice(1),
+      pages: parsed.pages,
+      meta: parsed.meta,
+      frontMatter: parsed.frontMatter,
+      references: parsed.references || buildSourceReferences(parsed.text, file.name),
+    };
   }
 
   if (isPdf) {
-    const { text, pages } = await parsePdf(file, onProgress);
-    return { kind: 'text', text, name: file.name, type: 'pdf', pages };
+    const { text, pages, references } = await parsePdf(file, onProgress);
+    return { kind: 'text', text, name: file.name, type: 'pdf', pages, references };
   }
 
   if (!ACCEPTED_EXTENSIONS.includes(ext) && !file.type.startsWith('text/')) {
@@ -61,7 +71,10 @@ export async function parseFile(file, onProgress) {
   }
 
   const raw = await file.text();
-  if (ext === '.csv') return { kind: 'text', text: csvToStudyText(raw), name: file.name, type: 'csv' };
+  if (ext === '.csv') {
+    const text = csvToStudyText(raw);
+    return { kind: 'text', text, name: file.name, type: 'csv', references: buildSourceReferences(text, file.name) };
+  }
   if (ext === '.json') {
     let data;
     try {
@@ -70,9 +83,11 @@ export async function parseFile(file, onProgress) {
       throw new Error(`“${file.name}” is not valid JSON.`);
     }
     if (isStudySetExport(data)) return { kind: 'studyset', data, name: file.name };
-    return { kind: 'text', text: jsonToStudyText(data), name: file.name, type: 'json' };
+    const text = jsonToStudyText(data);
+    return { kind: 'text', text, name: file.name, type: 'json', references: buildSourceReferences(text, file.name) };
   }
-  return { kind: 'text', text: normalizeText(raw), name: file.name, type: ext === '.txt' ? 'txt' : 'md' };
+  const text = normalizeText(raw);
+  return { kind: 'text', text, name: file.name, type: ext === '.txt' ? 'txt' : 'md', references: buildSourceReferences(text, file.name) };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -116,13 +131,18 @@ async function parsePdf(file, onProgress) {
   }
   await doc.destroy();
 
-  const text = normalizeText(removeRepeatedHeaders(pageTexts).join('\n\n'));
+  const cleanedPages = removeRepeatedHeaders(pageTexts);
+  const text = normalizeText(cleanedPages.join('\n\n'));
   if (!text || text.replace(/\s/g, '').length < 20) {
     throw new Error(
       'No selectable text found in this PDF (it may be a scanned image). Try a text-based PDF or paste the text instead.',
     );
   }
-  return { text, pages: doc.numPages };
+  return {
+    text,
+    pages: doc.numPages,
+    references: cleanedPages.map((pageText, index) => ({ text: pageText, sourceName: file.name, location: `Page ${index + 1}` })),
+  };
 }
 
 /**

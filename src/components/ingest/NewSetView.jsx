@@ -17,6 +17,7 @@ import { parseFile } from '../../services/fileParser.js';
 import { computeStats } from '../../services/textStats.js';
 import { generateReviewer, DEFAULT_COUNTS } from '../../services/reviewerGenerator.js';
 import { createStudySet, importStudySet } from '../../services/storage.js';
+import { buildSourceReferences } from '../../services/sourceReferences.js';
 import { describeEngine } from '../../services/llmClient.js';
 import { SAMPLE_SETS } from '../../data/sampleSets.js';
 
@@ -59,6 +60,7 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     setError('');
     setParsing(true);
     const texts = [];
+    const references = [];
     const titles = [];
     let frontMatter = '';
     let pages = 0;
@@ -73,7 +75,11 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
           onImported(importStudySet(result.data));
           return;
         }
-        if (result.text.trim()) texts.push(files.length > 1 ? `# ${file.name}\n\n${result.text}` : result.text);
+        if (result.text.trim()) {
+          const prefix = files.length > 1 ? `# ${file.name}\n\n` : '';
+          texts.push(`${prefix}${result.text}`);
+          references.push(...(result.references || buildSourceReferences(result.text, file.name)));
+        }
         pages += result.pages || 0;
         titles.push(...(result.meta?.titles || []));
         frontMatter += `${result.frontMatter || ''}\n`;
@@ -81,7 +87,7 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
       if (!texts.length) throw new Error('No readable text was found in the selected file(s).');
       const name = files.length === 1 ? files[0].name : `${files.length} files`;
       const type = files.length === 1 ? files[0].name.split('.').pop().toLowerCase() : 'mixed';
-      setDraft({ text: texts.join('\n\n'), name, type, pages: pages || undefined, meta: { titles, frontMatter } });
+      setDraft({ text: texts.join('\n\n'), name, type, pages: pages || undefined, references, meta: { titles, frontMatter } });
       setTitle(''); // let the generator auto-detect a title from the first heading
       setShowFull(false);
     } catch (err) {
@@ -93,7 +99,8 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
   };
 
   const loadSample = (sample) => {
-    setDraft({ text: sample.text, name: `Sample · ${sample.subject}`, type: 'sample' });
+    const name = `Sample · ${sample.subject}`;
+    setDraft({ text: sample.text, name, type: 'sample', references: buildSourceReferences(sample.text, name) });
     setTitle(sample.title);
     setError('');
     setShowFull(false);
@@ -110,7 +117,7 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     if (!enoughText) return;
     const source =
       tab === 'paste'
-        ? { text: pasteText, name: 'Pasted notes', type: 'text' }
+        ? { text: pasteText, name: 'Pasted notes', type: 'text', references: buildSourceReferences(pasteText, 'Pasted notes') }
         : { text: draft.text, name: draft.name, type: draft.type, pages: draft.pages, meta: draft.meta };
     setGenerating(true);
     setError('');
@@ -122,7 +129,7 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
         preferAi: useAi,
         signal: controller.signal,
         onStatus: setStatus,
-        source: { name: source.name, meta: source.meta },
+        source: { name: source.name, meta: source.meta, references: source.references },
       });
       if (title.trim()) reviewer.title = title.trim();
       const set = createStudySet({ source: { ...source, stats: computeStats(source.text) }, reviewer, meta, courseMeta });

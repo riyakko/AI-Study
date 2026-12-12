@@ -132,6 +132,76 @@ export function findWeakSpots(set) {
   };
 }
 
+/** Schedule a card review using a small SM-2-style interval progression. */
+export function scheduleCardReview(previous, rating, at = new Date().toISOString()) {
+  const repetitions = rating === 'mastered' ? (previous?.repetitions || 0) + 1 : 0;
+  let intervalDays = 1;
+  if (rating === 'mastered' && repetitions === 2) intervalDays = 3;
+  else if (rating === 'mastered' && repetitions > 2) intervalDays = Math.min(30, Math.max(1, (previous?.intervalDays || 1) * 2));
+  const reviewedAt = new Date(at);
+  const dueAt = new Date(reviewedAt.getTime() + intervalDays * 86400000).toISOString();
+  return { dueAt, lastReviewedAt: reviewedAt.toISOString(), intervalDays, repetitions, lastRating: rating };
+}
+
+export function isCardDue(review, now = Date.now()) {
+  if (!review?.dueAt) return true;
+  const dueTime = Date.parse(review.dueAt);
+  return !Number.isFinite(dueTime) || dueTime <= (now instanceof Date ? now.getTime() : now);
+}
+
+export function dueCardCount(cards, reviews = {}, now = Date.now()) {
+  return cards.filter((card) => isCardDue(reviews[card.id], now)).length;
+}
+
+export function appendStudyActivity(activity, event = {}) {
+  return [...(activity || []), { ...event, at: event.at || new Date().toISOString() }].slice(-500);
+}
+
+/** Seven-day study activity and practice accuracy, including legacy attempt records. */
+export function progressTrend(set, dayCount = 7, now = new Date()) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const days = Array.from({ length: dayCount }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (dayCount - index - 1));
+    return { date, label: date.toLocaleDateString(undefined, { weekday: 'short' }), events: 0, correct: 0, total: 0 };
+  });
+  const events = [...(set.progress.activity || [])];
+  const eventKeys = new Set(events.map((event) => `${event.type}:${event.at}:${event.score ?? ''}:${event.total ?? ''}:${event.cardId || ''}:${event.topicId || ''}`));
+  const addLegacy = (event) => {
+    const key = `${event.type}:${event.at}:${event.score ?? ''}:${event.total ?? ''}:${event.cardId || ''}:${event.topicId || ''}`;
+    if (event.at && !eventKeys.has(key)) {
+      events.push(event);
+      eventKeys.add(key);
+    }
+  };
+  (set.progress.quizAttempts || []).forEach((attempt) => addLegacy({ ...attempt, type: 'quiz' }));
+  Object.entries(set.progress.topics || {}).forEach(([topicId, topic]) =>
+    (topic.attempts || []).forEach((attempt) => addLegacy({ ...attempt, type: 'topic', topicId })),
+  );
+  Object.entries(set.progress.cardReviews || {}).forEach(([cardId, review]) => {
+    if (review.lastReviewedAt) addLegacy({ at: review.lastReviewedAt, type: 'card', cardId });
+  });
+  events.forEach((event) => {
+    const timestamp = Date.parse(event.at);
+    if (!Number.isFinite(timestamp)) return;
+    const date = new Date(timestamp);
+    date.setHours(0, 0, 0, 0);
+    const day = days.find((item) => item.date.getTime() === date.getTime());
+    if (!day) return;
+    day.events += 1;
+    if (event.type !== 'card' && Number.isFinite(event.score) && Number.isFinite(event.total)) {
+      day.correct += event.score;
+      day.total += event.total;
+    }
+  });
+  return days.map((day) => ({
+    ...day,
+    accuracy: day.total ? day.correct / day.total : null,
+    date: `${day.date.getFullYear()}-${String(day.date.getMonth() + 1).padStart(2, '0')}-${String(day.date.getDate()).padStart(2, '0')}`,
+  }));
+}
+
 export function pct(value) {
   return `${Math.round((value || 0) * 100)}%`;
 }

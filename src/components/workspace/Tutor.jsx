@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send, Loader2, Bot, User, Trash2, Sparkles, Cpu, Square } from 'lucide-react';
 import RichText from '../common/RichText.jsx';
+import SourceReference from '../common/SourceReference.jsx';
 import { QUICK_PROMPTS, getTutorReply } from '../../services/tutorService.js';
 import { describeEngine } from '../../services/llmClient.js';
+import { findSourceReference } from '../../services/sourceReferences.js';
 
 /**
  * AI Study Tutor chat, grounded in the current study set.
@@ -55,7 +57,12 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
       const reply = await getTutorReply({ set, history: messages, message: content, tutorState, signal: controller.signal });
       setTutorState(reply.tutorState || {});
       if (reply.notice) onNotify(reply.notice, 'warning');
-      onAppendMessages([{ role: 'assistant', content: reply.content, engine: reply.engine, at: new Date().toISOString() }]);
+      const sourceRef = findSourceReference(reply.content, {
+        text: set.source.text,
+        name: set.source.name,
+        references: set.source.references,
+      });
+      onAppendMessages([{ role: 'assistant', content: reply.content, engine: reply.engine, sourceRef, at: new Date().toISOString() }]);
     } catch (err) {
       if (err?.name !== 'AbortError') {
         onAppendMessages([{ role: 'assistant', content: `⚠️ ${err.message || 'Something went wrong.'}`, at: new Date().toISOString() }]);
@@ -120,7 +127,14 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
                 m.role === 'user' ? 'rounded-tr-sm bg-ink-700 text-white' : 'rounded-tl-sm border border-stone-200 bg-stone-50 text-stone-800'
               }`}
             >
-              {m.role === 'user' ? <p className="whitespace-pre-wrap">{m.content}</p> : <RichText text={m.content} />}
+              {m.role === 'user' ? (
+                <p className="whitespace-pre-wrap">{m.content}</p>
+              ) : (
+                <>
+                  <RichText text={m.content} />
+                  <div className="mt-2"><SourceReference reference={m.sourceRef} /></div>
+                </>
+              )}
             </div>
           </div>
         ))}

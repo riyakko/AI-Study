@@ -16,6 +16,7 @@ import { extractLocally, buildQuestionsFromExcerpt, TOPIC_QUESTION_TARGET } from
 import { detectCourseMeta, isAdminQuestion, isAdminCloze, isAdminText, isCourseTitle, containsCourseCode } from './contentFilter.js';
 import { questionKey } from './questionBuilder.js';
 import { uid, truncate } from './textUtils.js';
+import { attachSourceReferences } from './sourceReferences.js';
 
 export const MIN_TOPIC_QUESTIONS = 10;
 
@@ -420,10 +421,11 @@ export async function generateReviewer(text, { counts = DEFAULT_COUNTS, preferAi
     meta: courseMeta,
   });
   const local = normalizeReviewer(localRaw);
+  const withReferences = (reviewer) => attachSourceReferences(reviewer, { text, name: source.name, references: source.references });
 
   const config = getLlmConfig();
   if (!preferAi || !isLlmConfigured(config)) {
-    return { reviewer: local, courseMeta, meta: { engine: 'local' } };
+    return { reviewer: withReferences(local), courseMeta, meta: { engine: 'local' } };
   }
 
   try {
@@ -471,7 +473,7 @@ export async function generateReviewer(text, { counts = DEFAULT_COUNTS, preferAi
     if (merged.quiz.length < Math.min(counts.quiz, 5)) merged.quiz = mergeQuestions(merged.quiz, topics.flatMap((t) => t.questions), counts.quiz);
 
     return {
-      reviewer: merged,
+      reviewer: withReferences(merged),
       courseMeta,
       meta: {
         engine: filled.length ? 'hybrid' : 'ai',
@@ -482,7 +484,7 @@ export async function generateReviewer(text, { counts = DEFAULT_COUNTS, preferAi
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
     return {
-      reviewer: local,
+      reviewer: withReferences(local),
       courseMeta,
       meta: { engine: 'local', notice: `${err.message} Used the local extractor instead.` },
     };

@@ -300,5 +300,16 @@ export async function parsePptx(file) {
   });
 
   const text = normalizeText(out.join('\n'));
-  return { text, meta, pages: paths.length, frontMatter: codeSource };
+  return {
+    text,
+    meta,
+    pages: paths.length,
+    frontMatter: codeSource,
+    references: cleaned.map((slide) => ({
+      text: [slide.title, ...slide.lines.map((line) => line.text), ...slide.notes].filter(Boolean).join('\n'),
+      sourceName: file.name,
+      location: `Slide ${slide.index + 1}`,
+      anchor: slide.title,
+    })),
+  };
 }

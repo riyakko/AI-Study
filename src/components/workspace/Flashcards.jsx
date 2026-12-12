@@ -11,10 +11,13 @@ import {
   MessagesSquare,
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
+import SourceReference from '../common/SourceReference.jsx';
+import { dueCardCount, isCardDue } from '../../services/progress.js';
 import { shuffle } from '../../services/textUtils.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
+  { id: 'due', label: 'Due now' },
   { id: 'learning', label: 'Still learning' },
   { id: 'unseen', label: 'Not rated' },
   { id: 'mastered', label: 'Mastered' },
@@ -24,7 +27,7 @@ const FILTERS = [
  * Interactive 3D flip flashcards.
  * Keys: Space/Enter flip · ←/→ navigate · 1 still learning · 2 mastered · S shuffle.
  */
-export default function Flashcards({ cards, statuses, onSetStatus, onResetStatuses, jumpFilter, onAskTutor }) {
+export default function Flashcards({ cards, statuses, cardReviews = {}, onSetStatus, onResetStatuses, jumpFilter, onAskTutor }) {
   const [filter, setFilter] = useState('all');
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [index, setIndex] = useState(0);
@@ -53,11 +56,18 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
         .filter(Boolean)
         .filter((c) => {
           const s = statuses[c.id];
-          if (filter === 'all') return true;
-          if (filter === 'unseen') return !s;
-          return s === filter;
+          switch (filter) {
+            case 'all':
+              return true;
+            case 'due':
+              return isCardDue(cardReviews[c.id]);
+            case 'unseen':
+              return !s;
+            default:
+              return s === filter;
+          }
         }),
-    [order, byId, statuses, filter],
+    [order, byId, statuses, cardReviews, filter],
   );
 
   // Keep the index in range when filtering shrinks the list.
@@ -82,7 +92,7 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
     (status) => {
       if (!card) return;
       const current = statuses[card.id];
-      onSetStatus(card.id, current === status ? null : status);
+      onSetStatus(card.id, current === status && filter !== 'due' ? null : status);
       // Auto-advance after rating, unless the filter will remove the card anyway.
       if (current !== status && filter === 'all') setTimeout(() => go(1), 180);
       else setFlipped(false);
@@ -162,7 +172,7 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
                 setFlipped(false);
               }}
             >
-              {f.label}
+              {f.id === 'due' ? `${f.label} (${dueCardCount(cards, cardReviews)})` : f.label}
             </button>
           ))}
         </div>
@@ -273,6 +283,7 @@ export default function Flashcards({ cards, statuses, onSetStatus, onResetStatus
               </button>
             </div>
           )}
+          <div className="mt-3 flex justify-center"><SourceReference reference={card.sourceRef} /></div>
         </>
       ) : (
         <div className="card p-10 text-center">

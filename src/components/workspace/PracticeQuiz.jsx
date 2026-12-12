@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import QuestionCard from './QuestionCard.jsx';
+import SourceReference from '../common/SourceReference.jsx';
 import { isAnswerCorrect, shuffle } from '../../services/textUtils.js';
 import { pct } from '../../services/progress.js';
 
@@ -718,6 +719,7 @@ function ClozeRecall({ items, results, onResult, onReset, jumpRequest, onConsume
           </span>
           {after}
         </p>
+        <div className="mt-2"><SourceReference reference={item.sourceRef} /></div>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <label htmlFor="cloze-answer" className="sr-only">

@@ -8,6 +8,7 @@
 import { normalizeReviewer } from './reviewerGenerator.js';
 import { computeStats } from './textStats.js';
 import { uid } from './textUtils.js';
+import { attachSourceReferences, persistSourceReferences } from './sourceReferences.js';
 
 const STORAGE_KEY = 'ai-reviewer:library:v1';
 export const EXPORT_SCHEMA = 'ai-reviewer/study-set';
@@ -18,6 +19,8 @@ export const MAX_STORED_SOURCE = 150000;
 export function emptyProgress() {
   return {
     cards: {}, // cardId → 'learning' | 'mastered'
+    cardReviews: {}, // cardId → { dueAt, intervalDays, repetitions, lastReviewedAt }
+    activity: [], // bounded, dated study events used by progress trends
     quizAttempts: [], // [{ score, total, at }]
     quizAnswers: {}, // questionId → chosen index (latest attempt)
     cloze: {}, // clozeId → { correct: boolean, attempts: number }
@@ -32,6 +35,7 @@ export function emptyProgress() {
 export function createStudySet({ source, reviewer, meta, courseMeta }) {
   const now = new Date().toISOString();
   const text = source.text || '';
+  const storedText = text.slice(0, MAX_STORED_SOURCE);
   return {
     id: uid('set'),
     title: reviewer.title,
@@ -42,8 +46,9 @@ export function createStudySet({ source, reviewer, meta, courseMeta }) {
       name: source.name || 'Pasted notes',
       type: source.type || 'text',
       pages: source.pages,
-      text: text.slice(0, MAX_STORED_SOURCE),
+      text: storedText,
       truncated: text.length > MAX_STORED_SOURCE,
+      references: persistSourceReferences(storedText, source.references || []),
       stats: source.stats || computeStats(text),
       courseMeta: courseMeta || { codes: [], titles: [] }, // identifies the course itself; kept out of questions
     },
@@ -143,6 +148,8 @@ function sanitizeSet(set) {
   if (!reviewer.flashcards.length && !reviewer.quiz.length && !reviewer.studyGuide.summary) return null;
   const progress = { ...emptyProgress(), ...(set.progress || {}) };
   if (!progress.topics || typeof progress.topics !== 'object') progress.topics = {};
+  if (!progress.cardReviews || typeof progress.cardReviews !== 'object') progress.cardReviews = {};
+  if (!Array.isArray(progress.activity)) progress.activity = [];
   const now = new Date().toISOString();
   const text = typeof set.source?.text === 'string' ? set.source.text : '';
   return {
@@ -157,12 +164,25 @@ function sanitizeSet(set) {
       pages: set.source?.pages,
       text,
       truncated: Boolean(set.source?.truncated),
+      references: Array.isArray(set.source?.references)
+        ? set.source.references.filter((reference) => Number.isInteger(reference.start) && Number.isInteger(reference.end) && reference.start >= 0 && reference.end > reference.start && reference.end <= text.length)
+        : [],
       stats: set.source?.stats || computeStats(text),
       courseMeta: set.source?.courseMeta || { codes: [], titles: [] },
     },
-    reviewer,
+    reviewer: attachSourceReferences(reviewer, {
+      text,
+      name: set.source?.name || 'Imported',
+      references: Array.isArray(set.source?.references)
+        ? set.source.references.filter((reference) => Number.isInteger(reference.start) && Number.isInteger(reference.end) && reference.start >= 0 && reference.end > reference.start && reference.end <= text.length)
+        : [],
+    }),
     meta: set.meta || { engine: 'local' },
     progress,
-    chat: Array.isArray(set.chat) ? set.chat.filter((m) => m && m.role && typeof m.content === 'string') : [],
+    chat: Array.isArray(set.chat)
+      ? set.chat
+          .filter((m) => m && m.role && typeof m.content === 'string')
+          .map((m) => ({ ...m, sourceRef: m.sourceRef?.quote ? m.sourceRef : undefined }))
+      : [],
   };
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, Lightbulb, ListTree, BookMarked, Tags } from 'lucide-react';
+import SourceReference from '../common/SourceReference.jsx';
 
 /** Study Guide: executive summary, takeaways, outline and searchable glossary. */
 export default function StudyGuide({ guide }) {
@@ -18,6 +19,7 @@ export default function StudyGuide({ guide }) {
             <BookMarked className="h-4 w-4 text-ink-600" /> Executive summary
           </h3>
           <p className="font-serif text-[1.05rem] leading-relaxed text-stone-800">{guide.summary || 'No summary available.'}</p>
+          <div className="mt-3"><SourceReference reference={guide.summarySource} /></div>
           {guide.keyTerms?.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-1.5">
               <Tags className="h-3.5 w-3.5 text-stone-400" />
@@ -91,6 +93,7 @@ export default function StudyGuide({ guide }) {
                 <div key={g.term} className="py-3">
                   <dt className="font-semibold text-stone-900">{g.term}</dt>
                   <dd className="mt-0.5 text-sm leading-relaxed text-stone-600">{g.definition}</dd>
+                  <div className="mt-1.5"><SourceReference reference={g.sourceRef} /></div>
                 </div>
               ))}
               {!glossary.length && <p className="py-6 text-center text-sm text-stone-500">No terms match “{query}”.</p>}

@@ -28,9 +28,10 @@ import TopicLearning from './TopicLearning.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
 import Modal from '../common/Modal.jsx';
 import SourceStats from '../ingest/SourceStats.jsx';
-import { computeProgress, pct } from '../../services/progress.js';
+import { appendStudyActivity, computeProgress, dueCardCount, pct, scheduleCardReview } from '../../services/progress.js';
 import { exportStudySet, emptyProgress } from '../../services/storage.js';
 import { generateReviewer } from '../../services/reviewerGenerator.js';
+import ProgressTrends from './ProgressTrends.jsx';
 
 const MODES = [
   { id: 'guide', label: 'Study Guide', icon: BookOpen },
@@ -56,16 +57,23 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
   const [practiceSubMode, setPracticeSubMode] = useState(set.reviewer.quiz.length ? 'mcq' : 'cloze');
   const [tutorDraft, setTutorDraft] = useState(null);
 
-  const progress = useMemo(() => computeProgress(set), [set]);
   const { reviewer } = set;
+  const progress = useMemo(() => computeProgress(set), [set]);
+  const cardsDue = dueCardCount(reviewer.flashcards, set.progress.cardReviews);
 
   /* ------------------------------ handlers ------------------------------- */
   const setCardStatus = (cardId, status) =>
     lib.updateProgress(set.id, (p) => {
       const cards = { ...p.cards };
+      const cardReviews = { ...p.cardReviews };
+      let activity = p.activity || [];
       if (status) cards[cardId] = status;
       else delete cards[cardId];
-      return { ...p, cards };
+      if (status) {
+        cardReviews[cardId] = scheduleCardReview(cardReviews[cardId], status);
+        activity = appendStudyActivity(activity, { type: 'card', cardId });
+      } else delete cardReviews[cardId];
+      return { ...p, cards, cardReviews, activity };
     });
 
   /** Store one finished topic round: attempt history + per-question seen/correct. */
@@ -77,21 +85,33 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
       Object.entries(correctById).forEach(([qid, ok]) => {
         seen[qid] = { correct: ok, n: (seen[qid]?.n || 0) + 1 };
       });
-      return { ...p, topics: { ...p.topics, [topicId]: { attempts: [...rec.attempts, summary].slice(-30), seen } } };
+      return {
+        ...p,
+        topics: { ...p.topics, [topicId]: { attempts: [...rec.attempts, summary].slice(-30), seen } },
+        activity: appendStudyActivity(p.activity, { type: 'topic', topicId, score: attempt.score, total: attempt.total, at: attempt.at }),
+      };
     });
 
   const recordQuiz = ({ score, total, answers, full }) =>
-    lib.updateProgress(set.id, (p) => ({
-      ...p,
-      quizAnswers: { ...p.quizAnswers, ...answers },
-      quizAttempts: full ? [...p.quizAttempts, { score, total, at: new Date().toISOString() }].slice(-50) : p.quizAttempts,
-    }));
+    lib.updateProgress(set.id, (p) => {
+      const at = new Date().toISOString();
+      return {
+        ...p,
+        quizAnswers: { ...p.quizAnswers, ...answers },
+        quizAttempts: full ? [...p.quizAttempts, { score, total, at }].slice(-50) : p.quizAttempts,
+        activity: appendStudyActivity(p.activity, { type: 'quiz', score, total, at }),
+      };
+    });
 
   const recordCloze = (id, correct) =>
-    lib.updateProgress(set.id, (p) => ({
-      ...p,
-      cloze: { ...p.cloze, [id]: { correct, attempts: (p.cloze[id]?.attempts || 0) + 1 } },
-    }));
+    lib.updateProgress(set.id, (p) => {
+      const at = new Date().toISOString();
+      return {
+        ...p,
+        cloze: { ...p.cloze, [id]: { correct, attempts: (p.cloze[id]?.attempts || 0) + 1, at } },
+        activity: appendStudyActivity(p.activity, { type: 'recall', score: correct ? 1 : 0, total: 1, at }),
+      };
+    });
 
   const saveTitle = () => {
     const t = titleDraft.trim();
@@ -107,6 +127,11 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
   const jumpToCards = () => {
     const filter = progress.cardsLearning > 0 ? 'learning' : progress.cardsUnseen > 0 ? 'unseen' : 'all';
     setCardJump({ filter, nonce: Date.now() });
+    setMode('cards');
+  };
+
+  const jumpToDueCards = () => {
+    setCardJump({ filter: 'due', nonce: Date.now() });
     setMode('cards');
   };
 
@@ -130,7 +155,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
     setRegenerating(true);
     try {
       const { reviewer: next, meta, courseMeta } = await generateReviewer(set.source.text, {
-        source: { name: set.source.name, meta: set.source.courseMeta },
+        source: { name: set.source.name, meta: set.source.courseMeta, references: set.source.references },
       });
       lib.updateSet(set.id, (s) => ({
         ...s,
@@ -276,7 +301,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
           </div>
 
           {/* Interactive mastery overview */}
-          <div className="card mb-5 grid grid-cols-2 gap-3 p-4 lg:grid-cols-5">
+          <div className="card mb-5 grid grid-cols-2 gap-3 p-4 lg:grid-cols-6">
             <div className="relative col-span-2 flex flex-col justify-between border-b border-stone-100 pb-3 lg:col-span-1 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-3">
               <div className="flex items-center gap-1.5">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Overall</p>
@@ -322,6 +347,15 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
               onClick={jumpToCards}
             />
             <Stat
+              label="Due for review"
+              value={`${cardsDue} cards`}
+              progress={progress.cardsTotal ? cardsDue / progress.cardsTotal : 0}
+              tone="amber"
+              active={mode === 'cards'}
+              hint="Review cards that are due now"
+              onClick={jumpToDueCards}
+            />
+            <Stat
               label="Best quiz score"
               value={progress.quizAttempts ? pct(progress.quizBest) : '—'}
               progress={progress.quizBest}
@@ -341,6 +375,8 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
           </div>
         </>
       )}
+
+      {!focusMode && <ProgressTrends set={set} />}
 
       {/* Mode tabs */}
       <nav
@@ -368,8 +404,9 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         <Flashcards
           cards={reviewer.flashcards}
           statuses={set.progress.cards}
+          cardReviews={set.progress.cardReviews}
           onSetStatus={setCardStatus}
-          onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {} }))}
+          onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {}, cardReviews: {} }))}
           jumpFilter={cardJump}
           onAskTutor={askTutor}
         />

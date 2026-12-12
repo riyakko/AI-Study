@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { CheckCircle2, XCircle, ArrowRight, Flag, MessagesSquare } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
+import SourceReference from '../common/SourceReference.jsx';
 
 const DIFFICULTY_STYLES = {
   easy: {
@@ -128,6 +129,7 @@ export default function QuestionCard({
       <ProgressBar value={(index + (answered ? 1 : 0)) / total} size="sm" className="mb-5" ariaLabel="Question progress" />
 
       <h3 className="mb-5 font-serif text-xl font-semibold leading-snug">{q.question}</h3>
+      <div className="-mt-3 mb-4"><SourceReference reference={q.sourceRef} /></div>
 
       <div className={isTrueFalse ? 'grid gap-2.5 sm:grid-cols-2' : 'space-y-2.5'} role="radiogroup" aria-label="Answer options">
         {q.options.map((opt, i) => {
