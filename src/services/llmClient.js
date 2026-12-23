@@ -9,8 +9,6 @@
 
 const SETTINGS_KEY = 'ai-reviewer:settings:v1';
 
-const env = import.meta.env || {};
-
 export const GEMINI_DEFAULTS = {
   label: 'Gemini AI',
   baseUrl: 'https://generativelanguage.googleapis.com',
@@ -48,23 +46,25 @@ export function clearSavedSettings() {
 
 /** True when the app environment has a Gemini API key or proxy URL configured. */
 export function isGeminiAvailable() {
-  return Boolean((env.VITE_LLM_API_KEY || '').trim() || (env.VITE_LLM_BASE_URL || '').trim());
+  const apiKey = (import.meta.env?.VITE_LLM_API_KEY || '').trim();
+  const customBase = (import.meta.env?.VITE_LLM_BASE_URL || '').trim();
+  return Boolean(apiKey || customBase);
 }
 
 /** Resolve the effective Gemini configuration from environment variables + user engine choice. */
 export function resolveLlmConfig(overrides = null) {
   const saved = overrides ?? loadSavedSettings();
-  const apiKey = (env.VITE_LLM_API_KEY || '').trim();
-  const customBase = (env.VITE_LLM_BASE_URL || '').trim();
+  const apiKey = (import.meta.env?.VITE_LLM_API_KEY || '').trim();
+  const customBase = (import.meta.env?.VITE_LLM_BASE_URL || '').trim();
   const available = Boolean(apiKey || customBase);
   const preferred = saved.engine || (available ? 'gemini' : 'local');
   return {
     provider: 'gemini',
     apiKey,
-    model: (env.VITE_LLM_MODEL || GEMINI_DEFAULTS.model).trim(),
+    model: (import.meta.env?.VITE_LLM_MODEL || GEMINI_DEFAULTS.model).trim(),
     baseUrl: (customBase || GEMINI_DEFAULTS.baseUrl).replace(/\/+$/, ''),
     hasCustomBase: Boolean(customBase),
-    maxChars: Number(env.VITE_LLM_MAX_CHARS) || 60000,
+    maxChars: Number(import.meta.env?.VITE_LLM_MAX_CHARS) || 60000,
     available,
     engine: preferred === 'gemini' && available ? 'gemini' : 'local',
     disabled: preferred !== 'gemini' || !available,
