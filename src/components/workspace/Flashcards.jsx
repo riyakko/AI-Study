@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import SourceReference from '../common/SourceReference.jsx';
+import ConfirmModal from '../common/ConfirmModal.jsx';
 import { dueCardCount, isCardDue } from '../../services/progress.js';
 import { shuffle } from '../../services/textUtils.js';
 
@@ -32,6 +33,7 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Re-sync order when the deck changes (e.g. regenerate/import).
   useEffect(() => {
@@ -201,9 +203,7 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
           </button>
           <button
             className="btn-ghost btn-sm"
-            onClick={() => {
-              if (window.confirm('Clear all Mastered / Still learning marks for this deck?')) onResetStatuses();
-            }}
+            onClick={() => setConfirmReset(true)}
             title="Reset card statuses"
           >
             <RotateCcw className="h-4 w-4" />
@@ -311,6 +311,16 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
         <Kbd>Space</Kbd> flip · <Kbd>←</Kbd> <Kbd>→</Kbd> navigate · <Kbd>1</Kbd> still learning · <Kbd>2</Kbd> mastered ·{' '}
         <Kbd>S</Kbd> shuffle
       </p>
+
+      <ConfirmModal
+        open={confirmReset}
+        title="Reset card statuses?"
+        message="Clear all Mastered and Still learning marks (and spaced-repetition intervals) for this deck?"
+        confirmLabel="Reset cards"
+        danger
+        onConfirm={onResetStatuses}
+        onCancel={() => setConfirmReset(false)}
+      />
     </div>
   );
 }

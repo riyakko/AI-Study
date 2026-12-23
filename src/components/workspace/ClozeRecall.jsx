@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import SourceReference from '../common/SourceReference.jsx';
+import ConfirmModal from '../common/ConfirmModal.jsx';
 import { isAnswerCorrect } from '../../services/textUtils.js';
 
 /** Fill-in-the-blank active recall with typo-tolerant grading, hints, flagging, and review summary. */
@@ -26,6 +27,7 @@ export default function ClozeRecall({ items, results, onResult, onReset, jumpReq
   const [state, setState] = useState(null); // null | 'correct' | 'wrong' | 'revealed'
   const [showHint, setShowHint] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const handledJumpRef = useRef(null);
 
   const reviewItems = useMemo(
@@ -169,15 +171,7 @@ export default function ClozeRecall({ items, results, onResult, onReset, jumpReq
           <button
             type="button"
             className="btn-ghost btn-sm"
-            onClick={() => {
-              if (window.confirm('Clear your recall results?')) {
-                onReset();
-                setFlagged({});
-                setFilter('all');
-                setShowSummary(false);
-                setIndex(0);
-              }
-            }}
+            onClick={() => setConfirmReset(true)}
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
@@ -208,6 +202,21 @@ export default function ClozeRecall({ items, results, onResult, onReset, jumpReq
           })}
         </div>
       )}
+      <ConfirmModal
+        open={confirmReset}
+        title="Reset active recall?"
+        message="Clear all active recall results and review flags for this study set?"
+        confirmLabel="Reset recall"
+        danger
+        onConfirm={() => {
+          onReset();
+          setFlagged({});
+          setFilter('all');
+          setShowSummary(false);
+          setIndex(0);
+        }}
+        onCancel={() => setConfirmReset(false)}
+      />
     </div>
   );
 

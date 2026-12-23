@@ -19,6 +19,8 @@ import {
   GraduationCap,
   Info,
   Minimize2,
+  Play,
+  Pause,
 } from 'lucide-react';
 import StudyGuide from './StudyGuide.jsx';
 import Flashcards from './Flashcards.jsx';
@@ -27,6 +29,7 @@ import Tutor from './Tutor.jsx';
 import TopicLearning from './TopicLearning.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
 import Modal from '../common/Modal.jsx';
+import ConfirmModal from '../common/ConfirmModal.jsx';
 import SourceStats from '../ingest/SourceStats.jsx';
 import { appendStudyActivity, computeProgress, dueCardCount, pct, scheduleCardReview } from '../../services/progress.js';
 import { exportStudySet, emptyProgress } from '../../services/storage.js';
@@ -42,7 +45,7 @@ const MODES = [
 ];
 
 /** The study workspace for one set: header, progress, mode tabs and the active mode. */
-export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts }) {
+export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts, pomodoro }) {
   const [mode, setMode] = useState('guide');
   const [menuOpen, setMenuOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -50,6 +53,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(set.title);
   const [regenerating, setRegenerating] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null);
 
   // Navigation requests from the interactive mastery bar or "Ask Tutor about this" buttons.
   const [cardJump, setCardJump] = useState(null);
@@ -154,13 +158,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
     setMode('quiz');
   };
 
-  const regenerate = async () => {
-    setMenuOpen(false);
-    if (!set.source.text) {
-      onNotify('The original text for this set is no longer stored, so it can’t be regenerated.', 'warning');
-      return;
-    }
-    if (!window.confirm('Regenerate this reviewer? New cards and questions replace the current ones and progress resets.')) return;
+  const runRegenerate = async () => {
     setRegenerating(true);
     try {
       const { reviewer: next, meta, courseMeta } = await generateReviewer(set.source.text, {
@@ -173,12 +171,27 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         meta,
         progress: { ...emptyProgress(), focusMinutes: s.progress.focusMinutes, pomodoros: s.progress.pomodoros },
       }));
-      onNotify(meta.notice || 'Reviewer regenerated.', meta.notice ? 'warning' : 'success');
+      onNotify(meta.notice || 'Study kit regenerated.', meta.notice ? 'warning' : 'success');
     } catch (err) {
       onNotify(err.message || 'Regeneration failed.', 'error');
     } finally {
       setRegenerating(false);
     }
+  };
+
+  const regenerate = () => {
+    setMenuOpen(false);
+    if (!set.source.text) {
+      onNotify('The original text for this set is no longer stored, so it can’t be regenerated.', 'warning');
+      return;
+    }
+    setConfirmAction({
+      title: 'Regenerate study kit?',
+      message: 'New flashcards, quizzes, and topics will replace the current ones and your study progress for this set will reset.',
+      confirmLabel: 'Regenerate',
+      danger: true,
+      onConfirm: runRegenerate,
+    });
   };
 
   const engineBadge =
@@ -197,6 +210,21 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
             <h1 className="truncate font-sans text-sm font-semibold text-stone-800 sm:text-base">{set.title}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {pomodoro && (
+              <button
+                type="button"
+                className={`btn-secondary btn-sm tabular-nums ${
+                  pomodoro.running
+                    ? 'border-ink-300 bg-ink-50 text-ink-800 dark:border-ink-700 dark:bg-ink-950/70 dark:text-ink-200'
+                    : ''
+                }`}
+                onClick={pomodoro.toggle}
+                title={pomodoro.running ? 'Pause Pomodoro timer' : 'Start Pomodoro timer'}
+              >
+                {pomodoro.running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                <span>{pomodoro.formatted}</span>
+              </button>
+            )}
             {onOpenShortcuts && (
               <button
                 className="btn-ghost h-8 w-8 p-0"
@@ -295,10 +323,16 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
                       danger
                       onClick={() => {
                         setMenuOpen(false);
-                        if (window.confirm('Reset all progress (card statuses, quiz scores, recall results and chat) for this set?')) {
-                          lib.resetProgress(set.id);
-                          onNotify('Progress reset.', 'success');
-                        }
+                        setConfirmAction({
+                          title: 'Reset progress?',
+                          message: 'Reset all progress (card statuses, quiz scores, recall results, and tutor chat) for this study set?',
+                          confirmLabel: 'Reset progress',
+                          danger: true,
+                          onConfirm: () => {
+                            lib.resetProgress(set.id);
+                            onNotify('Progress reset.', 'success');
+                          },
+                        });
                       }}
                     >
                       Reset progress
@@ -408,7 +442,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         </div>
       </nav>
 
-      {mode === 'guide' && <StudyGuide guide={reviewer.studyGuide} />}
+      {mode === 'guide' && <StudyGuide title={set.title} guide={reviewer.studyGuide} onAskTutor={askTutor} onNotify={onNotify} />}
       {mode === 'cards' && (
         <Flashcards
           cards={reviewer.flashcards}
@@ -468,6 +502,16 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
           {set.source.text || '—'}
         </pre>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        confirmLabel={confirmAction?.confirmLabel}
+        danger={confirmAction?.danger}
+        onConfirm={confirmAction?.onConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Send, Loader2, Bot, User, Trash2, Sparkles, Cpu, Square } from 'lucide-react';
 import RichText from '../common/RichText.jsx';
 import SourceReference from '../common/SourceReference.jsx';
+import ConfirmModal from '../common/ConfirmModal.jsx';
 import { QUICK_PROMPTS, getTutorReply } from '../../services/tutorService.js';
 import { describeEngine } from '../../services/llmClient.js';
 import { findSourceReference } from '../../services/sourceReferences.js';
@@ -15,6 +16,7 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [tutorState, setTutorState] = useState({});
+  const [confirmClear, setConfirmClear] = useState(false);
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -90,15 +92,7 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
           </div>
         </div>
         {messages.length > 0 && (
-          <button
-            className="btn-ghost btn-sm"
-            onClick={() => {
-              if (window.confirm('Clear this conversation?')) {
-                onClearChat();
-                setTutorState({});
-              }
-            }}
-          >
+          <button className="btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>
             <Trash2 className="h-3.5 w-3.5" /> Clear
           </button>
         )}
@@ -194,6 +188,18 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
           )}
         </form>
       </div>
+      <ConfirmModal
+        open={confirmClear}
+        title="Clear conversation?"
+        message="Remove all messages in this tutor chat for the current study set?"
+        confirmLabel="Clear chat"
+        danger
+        onConfirm={() => {
+          onClearChat();
+          setTutorState({});
+        }}
+        onCancel={() => setConfirmClear(false)}
+      />
     </div>
   );
 }

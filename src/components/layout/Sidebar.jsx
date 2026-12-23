@@ -14,6 +14,7 @@ import {
   Check,
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
+import ConfirmModal from '../common/ConfirmModal.jsx';
 import { computeProgress, timeAgo } from '../../services/progress.js';
 import { exportStudySet } from '../../services/storage.js';
 
@@ -37,6 +38,7 @@ export default function Sidebar({
   const [menuId, setMenuId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const sorted = useMemo(() => [...sets].sort((a, b) => b.lastStudiedAt.localeCompare(a.lastStudiedAt)), [sets]);
 
@@ -242,7 +244,13 @@ export default function Sidebar({
                           icon={RotateCcw}
                           onClick={() => {
                             setMenuId(null);
-                            if (window.confirm(`Reset all progress for “${set.title}”?`)) onResetProgress(set.id);
+                            setConfirmAction({
+                              title: 'Reset progress?',
+                              message: `Reset all progress (cards, quizzes, recall, and chat) for “${set.title}”?`,
+                              confirmLabel: 'Reset progress',
+                              danger: true,
+                              onConfirm: () => onResetProgress(set.id),
+                            });
                           }}
                         >
                           Reset progress
@@ -262,7 +270,13 @@ export default function Sidebar({
                           danger
                           onClick={() => {
                             setMenuId(null);
-                            if (window.confirm(`Delete “${set.title}”? This removes its cards and progress.`)) onDelete(set.id);
+                            setConfirmAction({
+                              title: 'Delete study set?',
+                              message: `Delete “${set.title}”? This permanently removes its cards, quizzes, and progress.`,
+                              confirmLabel: 'Delete',
+                              danger: true,
+                              onConfirm: () => onDelete(set.id),
+                            });
                           }}
                         >
                           Delete
@@ -307,6 +321,15 @@ export default function Sidebar({
           <aside className="absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-paper shadow-2xl dark:bg-stone-950">{content}</aside>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        confirmLabel={confirmAction?.confirmLabel}
+        danger={confirmAction?.danger}
+        onConfirm={confirmAction?.onConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
     </>
   );
 }

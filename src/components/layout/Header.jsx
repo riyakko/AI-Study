@@ -15,11 +15,10 @@ function ParallaxLogo() {
 export default function Header({
   hidden = false,
   engine,
+  pomodoro,
   onNew,
   onOpenSettings,
   onToggleSidebar,
-  onFocusComplete,
-  onNotify,
   hasActiveSet,
   focusMode,
   onToggleFocus,
@@ -67,7 +66,7 @@ export default function Header({
               <span className="hidden sm:inline">Focus</span>
             </button>
           )}
-          <PomodoroTimer onFocusComplete={onFocusComplete} onNotify={onNotify} />
+          <PomodoroTimer pomodoro={pomodoro} />
           <button
             className="btn-ghost h-8 w-8 p-0"
             onClick={onOpenShortcuts}

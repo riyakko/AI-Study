@@ -10,6 +10,7 @@ import PrintableSummary from './components/common/PrintableSummary.jsx';
 import Toast from './components/common/Toast.jsx';
 import ErrorBoundary from './components/common/ErrorBoundary.jsx';
 import { useStudyLibrary } from './hooks/useStudyLibrary.js';
+import { usePomodoro } from './hooks/usePomodoro.js';
 import { describeEngine } from './services/llmClient.js';
 import { importStudySet, isStudySetExport } from './services/storage.js';
 
@@ -106,6 +107,11 @@ export default function App() {
     [activeSet, lib],
   );
 
+  const pomodoro = usePomodoro({
+    onFocusComplete: handleFocusComplete,
+    onNotify: useCallback((m) => notify(m, 'info'), [notify]),
+  });
+
   const inFocus = Boolean(focusMode && activeSet);
 
   return (
@@ -114,11 +120,10 @@ export default function App() {
         <Header
           hidden={inFocus}
           engine={engine}
+          pomodoro={pomodoro}
           onNew={() => lib.selectSet(null)}
           onOpenSettings={() => setSettingsOpen(true)}
           onToggleSidebar={() => setSidebarOpen((o) => !o)}
-          onFocusComplete={handleFocusComplete}
-          onNotify={(m) => notify(m, 'info')}
           hasActiveSet={Boolean(activeSet)}
           focusMode={inFocus}
           onToggleFocus={() => setFocusMode((f) => !f)}
@@ -176,6 +181,7 @@ export default function App() {
                   focusMode={inFocus}
                   onExitFocus={() => setFocusMode(false)}
                   onOpenShortcuts={() => setShortcutsOpen(true)}
+                  pomodoro={pomodoro}
                 />
               </ErrorBoundary>
             ) : (
