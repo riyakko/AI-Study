@@ -12,7 +12,7 @@ const SETTINGS_KEY = 'ai-reviewer:settings:v1';
 export const GEMINI_DEFAULTS = {
   label: 'Gemini AI',
   baseUrl: 'https://generativelanguage.googleapis.com',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash-lite',
 };
 
 /** Saved user engine preference: { engine: 'local' | 'gemini' }. */
