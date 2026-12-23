@@ -15,6 +15,8 @@ import {
   Settings,
   Keyboard,
   Timer,
+  Home,
+  Library,
 } from 'lucide-react';
 
 /**
@@ -29,6 +31,8 @@ export default function CommandPalette({
   darkMode,
   focusMode,
   pomodoro,
+  onHome,
+  onOpenLibrary,
   onSelectSet,
   onSwitchMode,
   onNew,
@@ -87,13 +91,30 @@ export default function CommandPalette({
       });
     });
 
-    list.push({
-      id: 'action:new',
-      group: 'Actions',
-      label: 'Create new study set',
-      icon: Plus,
-      run: onNew,
-    });
+    list.push(
+      {
+        id: 'nav:home',
+        group: 'Navigation',
+        label: 'Go to Home',
+        icon: Home,
+        run: onHome,
+      },
+      {
+        id: 'nav:library',
+        group: 'Navigation',
+        label: 'View all Study sets',
+        hint: `${sets.length} total`,
+        icon: Library,
+        run: onOpenLibrary,
+      },
+      {
+        id: 'action:new',
+        group: 'Actions',
+        label: 'Create new study set',
+        icon: Plus,
+        run: onNew,
+      },
+    );
 
     if (activeSet) {
       list.push({
@@ -146,6 +167,8 @@ export default function CommandPalette({
     darkMode,
     focusMode,
     pomodoro,
+    onHome,
+    onOpenLibrary,
     onSelectSet,
     onSwitchMode,
     onNew,
@@ -201,12 +224,12 @@ export default function CommandPalette({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] print:hidden">
-      <div className="absolute inset-0 bg-stone-950/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
+      <div className="animate-fade-in absolute inset-0 bg-stone-950/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative flex max-h-[70vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-900"
+        className="animate-scale-in relative flex max-h-[70vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-900"
       >
         <div className="flex items-center gap-2.5 border-b border-stone-200/90 px-4 py-3 dark:border-stone-800">
           <Search className="h-4 w-4 shrink-0 text-stone-400" />

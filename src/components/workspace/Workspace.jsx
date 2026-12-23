@@ -21,6 +21,7 @@ import {
   Minimize2,
   Play,
   Pause,
+  ArrowLeft,
 } from 'lucide-react';
 import StudyGuide from './StudyGuide.jsx';
 import Flashcards from './Flashcards.jsx';
@@ -45,7 +46,7 @@ const MODES = [
 ];
 
 /** The study workspace for one set: header, progress, mode tabs and the active mode. */
-export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts, pomodoro, modeRequest }) {
+export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts, onBackToLibrary, pomodoro, modeRequest }) {
   const [mode, setMode] = useState('guide');
 
   useEffect(() => {
@@ -263,6 +264,15 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         </div>
       ) : (
         <>
+          {onBackToLibrary && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm -ml-2 mb-2 text-stone-500 hover:text-stone-900 dark:text-stone-400"
+              onClick={onBackToLibrary}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> All study sets
+            </button>
+          )}
           {/* Title row */}
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -457,55 +467,57 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
         </div>
       </nav>
 
-      {mode === 'guide' && <StudyGuide title={set.title} guide={reviewer.studyGuide} onAskTutor={askTutor} onNotify={onNotify} />}
-      {mode === 'cards' && (
-        <Flashcards
-          cards={reviewer.flashcards}
-          statuses={set.progress.cards}
-          cardReviews={set.progress.cardReviews}
-          onSetStatus={setCardStatus}
-          onEditCard={editCard}
-          onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {}, cardReviews: {} }))}
-          jumpFilter={cardJump}
-          onAskTutor={askTutor}
-        />
-      )}
-      {mode === 'learn' && (
-        <TopicLearning
-          set={set}
-          lib={lib}
-          onRecord={recordTopicAttempt}
-          onNotify={onNotify}
-          onAskTutor={askTutor}
-          jumpRequest={learningJump}
-          onConsumeJump={() => setLearningJump(null)}
-        />
-      )}
-      {mode === 'quiz' && (
-        <PracticeQuiz
-          key={set.id}
-          quiz={reviewer.quiz}
-          cloze={reviewer.cloze}
-          progress={set.progress}
-          onQuizFinished={recordQuiz}
-          onClozeResult={recordCloze}
-          onResetCloze={() => lib.updateProgress(set.id, (p) => ({ ...p, cloze: {} }))}
-          jumpRequest={quizJump}
-          onConsumeJump={() => setQuizJump(null)}
-          onSubModeChange={setPracticeSubMode}
-          onAskTutor={askTutor}
-        />
-      )}
-      {mode === 'tutor' && (
-        <Tutor
-          set={set}
-          engineVersion={engineVersion}
-          onNotify={onNotify}
-          onAppendMessages={(msgs) => lib.updateSet(set.id, (s) => ({ ...s, chat: [...s.chat, ...msgs].slice(-100) }))}
-          onClearChat={() => lib.updateSet(set.id, (s) => ({ ...s, chat: [] }))}
-          draftRequest={tutorDraft}
-        />
-      )}
+      <div key={mode} className="animate-fade-up">
+        {mode === 'guide' && <StudyGuide title={set.title} guide={reviewer.studyGuide} onAskTutor={askTutor} onNotify={onNotify} />}
+        {mode === 'cards' && (
+          <Flashcards
+            cards={reviewer.flashcards}
+            statuses={set.progress.cards}
+            cardReviews={set.progress.cardReviews}
+            onSetStatus={setCardStatus}
+            onEditCard={editCard}
+            onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {}, cardReviews: {} }))}
+            jumpFilter={cardJump}
+            onAskTutor={askTutor}
+          />
+        )}
+        {mode === 'learn' && (
+          <TopicLearning
+            set={set}
+            lib={lib}
+            onRecord={recordTopicAttempt}
+            onNotify={onNotify}
+            onAskTutor={askTutor}
+            jumpRequest={learningJump}
+            onConsumeJump={() => setLearningJump(null)}
+          />
+        )}
+        {mode === 'quiz' && (
+          <PracticeQuiz
+            key={set.id}
+            quiz={reviewer.quiz}
+            cloze={reviewer.cloze}
+            progress={set.progress}
+            onQuizFinished={recordQuiz}
+            onClozeResult={recordCloze}
+            onResetCloze={() => lib.updateProgress(set.id, (p) => ({ ...p, cloze: {} }))}
+            jumpRequest={quizJump}
+            onConsumeJump={() => setQuizJump(null)}
+            onSubModeChange={setPracticeSubMode}
+            onAskTutor={askTutor}
+          />
+        )}
+        {mode === 'tutor' && (
+          <Tutor
+            set={set}
+            engineVersion={engineVersion}
+            onNotify={onNotify}
+            onAppendMessages={(msgs) => lib.updateSet(set.id, (s) => ({ ...s, chat: [...s.chat, ...msgs].slice(-100) }))}
+            onClearChat={() => lib.updateSet(set.id, (s) => ({ ...s, chat: [] }))}
+            draftRequest={tutorDraft}
+          />
+        )}
+      </div>
 
       <Modal open={sourceOpen} onClose={() => setSourceOpen(false)} title="Source text" size="lg">
         <SourceStats stats={set.source.stats} pages={set.source.pages} compact />

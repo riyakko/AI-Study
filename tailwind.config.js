@@ -27,7 +27,26 @@ export default {
       },
       boxShadow: {
         card: '0 1px 2px rgba(20, 38, 74, 0.04), 0 4px 16px rgba(20, 38, 74, 0.06)',
-        'card-hover': '0 4px 12px rgba(20, 38, 74, 0.08), 0 8px 24px rgba(20, 38, 74, 0.06)',
+        'card-hover': '0 6px 18px rgba(20, 38, 74, 0.09), 0 12px 28px rgba(20, 38, 74, 0.06)',
+      },
+      keyframes: {
+        'fade-in': {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        'fade-up': {
+          '0%': { opacity: '0', transform: 'translateY(12px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'scale-in': {
+          '0%': { opacity: '0', transform: 'scale(0.96) translateY(6px)' },
+          '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+        },
+      },
+      animation: {
+        'fade-in': 'fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'fade-up': 'fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'scale-in': 'scale-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both',
       },
     },
   },

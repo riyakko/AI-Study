@@ -54,14 +54,14 @@ export default function Modal({ open, onClose, title, children, footer, size = '
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 print:hidden">
-      <div className="absolute inset-0 bg-stone-950/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
+      <div className="animate-fade-in absolute inset-0 bg-stone-950/50 backdrop-blur-[3px]" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative flex max-h-[90vh] w-full ${width} flex-col rounded-t-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-900 sm:rounded-2xl`}
+        className={`animate-scale-in relative flex max-h-[90vh] w-full ${width} flex-col rounded-t-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-900 sm:rounded-2xl`}
       >
         <div className="flex items-center justify-between border-b border-stone-200/90 px-5 py-4 dark:border-stone-800">
           <h2 id={titleId} className="text-lg font-semibold">

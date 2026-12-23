@@ -24,8 +24,12 @@
 @layer components {
   /* Surfaces */
   .card {
-    @apply rounded-2xl border border-stone-200/90 bg-white shadow-card transition-colors
+    @apply rounded-2xl border border-stone-200/90 bg-white shadow-card transition-all duration-200 ease-out
       dark:border-stone-800 dark:bg-stone-900/95 dark:shadow-none;
+  }
+  .card-interactive {
+    @apply card hover:-translate-y-0.5 hover:border-ink-300/80 hover:shadow-card-hover
+      dark:hover:border-ink-700/80;
   }
   .card-muted {
     @apply rounded-2xl border border-stone-200/80 bg-stone-50/90
@@ -110,6 +114,12 @@
   .scrollbar-thin {
     scrollbar-width: thin;
   }
+  .stagger-1 { animation-delay: 40ms; }
+  .stagger-2 { animation-delay: 80ms; }
+  .stagger-3 { animation-delay: 120ms; }
+  .stagger-4 { animation-delay: 160ms; }
+  .stagger-5 { animation-delay: 200ms; }
+  .stagger-6 { animation-delay: 240ms; }
 }
 
 /* Fallback dark-mode mapping for legacy neutral/semantic utility classes not yet explicitly paired with dark: */

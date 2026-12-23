@@ -1,4 +1,4 @@
-import { Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun, Search } from 'lucide-react';
+import { Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun, Search, Home, Library } from 'lucide-react';
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
 
 function ParallaxLogo() {
@@ -14,11 +14,16 @@ function ParallaxLogo() {
 
 export default function Header({
   hidden = false,
+  view = 'home',
+  setCount = 0,
   engine,
   pomodoro,
+  onHome,
+  onOpenLibrary,
   onNew,
   onOpenSettings,
   onToggleSidebar,
+  showSidebarToggle = false,
   hasActiveSet,
   focusMode,
   onToggleFocus,
@@ -31,20 +36,55 @@ export default function Header({
   return (
     <header className={`sticky top-0 z-30 border-b border-stone-200/90 bg-paper/90 backdrop-blur-md dark:border-stone-800/90 dark:bg-stone-950/90 ${hidden ? 'hidden' : ''}`}>
       <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
-        <button className="btn-ghost p-2 lg:hidden" onClick={onToggleSidebar} aria-label="Open study sets">
-          <Menu className="h-5 w-5" />
-        </button>
+        {showSidebarToggle && (
+          <button className="btn-ghost p-2 lg:hidden" onClick={onToggleSidebar} aria-label="Open study sets">
+            <Menu className="h-5 w-5" />
+          </button>
+        )}
 
-        <a href="/" className="group flex items-center gap-2.5" onClick={(e) => { e.preventDefault(); onNew(); }}>
+        <a
+          href="/"
+          className="group flex items-center gap-2.5"
+          onClick={(e) => {
+            e.preventDefault();
+            onHome?.();
+          }}
+        >
           <ParallaxLogo />
           <span className="font-serif text-lg font-semibold tracking-tight text-stone-900 transition-colors group-hover:text-ink-700 dark:text-stone-100 dark:group-hover:text-ink-300">
             Parallax
           </span>
         </a>
 
+        <nav className="ml-2 hidden items-center gap-1 sm:flex" aria-label="Primary">
+          <button
+            type="button"
+            onClick={onHome}
+            className={`btn-ghost btn-sm ${
+              view === 'home' ? 'bg-stone-100 text-stone-900 dark:bg-stone-800 dark:text-stone-100' : ''
+            }`}
+          >
+            <Home className="h-3.5 w-3.5" /> Home
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            className={`btn-ghost btn-sm ${
+              view === 'library' ? 'bg-stone-100 text-stone-900 dark:bg-stone-800 dark:text-stone-100' : ''
+            }`}
+          >
+            <Library className="h-3.5 w-3.5" /> Study sets
+            {setCount > 0 && (
+              <span className="rounded-full bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-stone-700 dark:bg-stone-700 dark:text-stone-200">
+                {setCount}
+              </span>
+            )}
+          </button>
+        </nav>
+
         <button
           onClick={onOpenSettings}
-          className={`ml-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors md:inline-flex ${
+          className={`ml-1 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors xl:inline-flex ${
             isAi
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
               : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700/80 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
