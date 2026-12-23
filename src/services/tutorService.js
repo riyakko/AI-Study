@@ -291,7 +291,7 @@ function answerFromSource(set, question) {
 
   if (!parts.length) {
     const suggestions = (guide.keyTerms.length ? guide.keyTerms : guide.glossary.map((g) => g.term)).slice(0, 5);
-    return `I couldn’t find that in your uploaded material.${suggestions.length ? `\n\nTopics it does cover: ${suggestions.map((t) => `**${t}**`).join(', ')}.` : ''}\n\n*Tip: add an API key in Settings for open-ended explanations.*`;
+    return `I couldn’t find that in your uploaded material.${suggestions.length ? `\n\nTopics it does cover: ${suggestions.map((t) => `**${t}**`).join(', ')}.` : ''}\n\n*Tip: switch to Gemini AI in Study Engine settings for open-ended explanations.*`;
   }
   return parts.join('\n');
 }

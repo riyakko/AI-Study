@@ -19,7 +19,7 @@ import { computeStats } from '../../services/textStats.js';
 import { generateReviewer, DEFAULT_COUNTS } from '../../services/reviewerGenerator.js';
 import { createStudySet, importStudySet } from '../../services/storage.js';
 import { buildSourceReferences } from '../../services/sourceReferences.js';
-import { describeEngine } from '../../services/llmClient.js';
+import { describeEngine, isGeminiAvailable } from '../../services/llmClient.js';
 import { SAMPLE_SETS } from '../../data/sampleSets.js';
 
 const TABS = [
@@ -301,8 +301,8 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
               ))}
             </div>
 
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
-              <div className="flex items-center gap-2 font-medium text-stone-800">
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-900/70 dark:text-stone-400">
+              <div className="flex items-center gap-2 font-medium text-stone-800 dark:text-stone-200">
                 {engine.mode === 'ai' ? <Sparkles className="h-3.5 w-3.5 text-emerald-600" /> : <Cpu className="h-3.5 w-3.5" />}
                 {engine.label}
               </div>
@@ -314,10 +314,14 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
                     checked={useAi}
                     onChange={(e) => setUseAi(e.target.checked)}
                   />
-                  Use AI for this set (falls back to local on error)
+                  Use Gemini AI for this set (falls back to Local AI on error)
                 </label>
               ) : (
-                <p className="mt-1">Runs instantly in your browser. Add an API key in Settings for AI-written reviewers.</p>
+                <p className="mt-1">
+                  {isGeminiAvailable()
+                    ? 'Using offline Local AI. Switch to Gemini AI anytime in Study Engine settings.'
+                    : 'Runs instantly offline in your browser with Local AI.'}
+                </p>
               )}
             </div>
 

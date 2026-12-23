@@ -310,7 +310,7 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onSaved={() => {
           setEngineVersion((v) => v + 1);
-          notify('AI settings saved.', 'success');
+          notify('Study engine updated.', 'success');
         }}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

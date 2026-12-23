@@ -89,7 +89,7 @@ export default function Header({
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
               : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700/80 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
           }`}
-          title="Change AI settings"
+          title="Switch between Local AI and Gemini AI"
         >
           {isAi ? <Sparkles className="h-3.5 w-3.5" /> : <Cpu className="h-3.5 w-3.5" />}
           <span className="max-w-[220px] truncate">{engine.label}</span>
@@ -140,7 +140,7 @@ export default function Header({
           >
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <button className="btn-ghost p-2" onClick={onOpenSettings} aria-label="AI settings" title="AI settings">
+          <button className="btn-ghost p-2" onClick={onOpenSettings} aria-label="Study engine settings" title="Study engine (Local AI / Gemini)">
             <Settings className="h-4 w-4" />
           </button>
           <button className="btn-primary btn-sm" onClick={onNew}>

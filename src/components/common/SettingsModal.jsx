@@ -1,49 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, ShieldAlert, PlugZap, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Cpu, Sparkles, PlugZap, Loader2, CheckCircle2, AlertCircle, Check } from 'lucide-react';
 import Modal from './Modal.jsx';
 import {
-  PROVIDERS,
   getLlmConfig,
-  loadSavedSettings,
+  isGeminiAvailable,
   saveSettings,
-  clearSavedSettings,
   testLlmConnection,
 } from '../../services/llmClient.js';
 
 /**
- * In-app AI settings. Values saved here override VITE_* env vars and are kept
- * in this browser's localStorage only.
+ * Study engine selector: lets users switch between the built-in offline Local AI
+ * and the app's configured Gemini API—no user API key entry required.
  */
 export default function SettingsModal({ open, onClose, onSaved }) {
-  const [form, setForm] = useState({ provider: 'anthropic', model: '', baseUrl: '', apiKey: '', disabled: false });
+  const [engine, setEngine] = useState('local');
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState(null); // { ok: boolean, text: string } | null
+  const [testResult, setTestResult] = useState(null);
   const testAbortRef = useRef(null);
+
+  const geminiReady = isGeminiAvailable();
+  const config = getLlmConfig();
 
   useEffect(() => {
     if (!open) {
       testAbortRef.current?.abort();
       return;
     }
-    const saved = loadSavedSettings();
-    const effective = getLlmConfig();
-    setForm({
-      provider: saved.provider || effective.provider,
-      model: saved.model || '',
-      baseUrl: saved.baseUrl || '',
-      apiKey: saved.apiKey || '',
-      disabled: Boolean(saved.disabled),
-    });
+    setEngine(getLlmConfig().engine);
     setTestResult(null);
     setTesting(false);
   }, [open]);
-
-  const envHasKey = Boolean(import.meta.env.VITE_LLM_API_KEY);
-  const defaults = PROVIDERS[form.provider] || PROVIDERS.openai;
-  const set = (key) => (e) => {
-    setTestResult(null);
-    setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  };
 
   const handleTest = async () => {
     testAbortRef.current?.abort();
@@ -52,7 +38,7 @@ export default function SettingsModal({ open, onClose, onSaved }) {
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await testLlmConnection(form, { signal: controller.signal });
+      const res = await testLlmConnection({ signal: controller.signal });
       setTestResult({ ok: true, text: `Connected to ${res.provider} (${res.model}) in ${res.ms} ms.` });
     } catch (err) {
       if (err?.name !== 'AbortError') {
@@ -65,16 +51,7 @@ export default function SettingsModal({ open, onClose, onSaved }) {
   };
 
   const handleSave = () => {
-    const cleaned = Object.fromEntries(
-      Object.entries(form).filter(([, v]) => (typeof v === 'string' ? v.trim() !== '' : v)),
-    );
-    saveSettings(cleaned);
-    onSaved?.();
-    onClose();
-  };
-
-  const handleReset = () => {
-    clearSavedSettings();
+    saveSettings({ engine: engine === 'gemini' && geminiReady ? 'gemini' : 'local' });
     onSaved?.();
     onClose();
   };
@@ -83,16 +60,13 @@ export default function SettingsModal({ open, onClose, onSaved }) {
     <Modal
       open={open}
       onClose={onClose}
-      title="AI settings"
+      title="Study engine"
       footer={
         <>
-          <button className="btn-ghost mr-auto" onClick={handleReset}>
-            Reset to defaults
-          </button>
-          <button className="btn-secondary" onClick={onClose}>
+          <button type="button" className="btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn-primary" onClick={handleSave}>
+          <button type="button" className="btn-primary" onClick={handleSave}>
             Save
           </button>
         </>
@@ -100,71 +74,88 @@ export default function SettingsModal({ open, onClose, onSaved }) {
     >
       <div className="space-y-4">
         <p className="text-sm text-stone-600 dark:text-stone-300">
-          Connect an LLM for richer reviewers and an open-ended tutor. Without one, Parallax uses its built-in local
-          extractor — everything still works offline.
+          Choose how Parallax generates study guides, flashcards, quizzes, and tutor responses.
         </p>
 
-        <div>
-          <label className="label" htmlFor="provider">
-            Provider
-          </label>
-          <select id="provider" className="input" value={form.provider} onChange={set('provider')}>
-            {Object.entries(PROVIDERS).map(([id, p]) => (
-              <option key={id} value={id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="model">
-              Model
-            </label>
-            <input id="model" className="input" placeholder={defaults.model} value={form.model} onChange={set('model')} />
-          </div>
-          <div>
-            <label className="label" htmlFor="baseUrl">
-              Base URL (optional)
-            </label>
-            <input id="baseUrl" className="input" placeholder={defaults.baseUrl} value={form.baseUrl} onChange={set('baseUrl')} />
-          </div>
-        </div>
-
-        <div>
-          <label className="label" htmlFor="apiKey">
-            API key
-          </label>
-          <div className="relative">
-            <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              id="apiKey"
-              type="password"
-              autoComplete="off"
-              className="input pl-9"
-              placeholder={envHasKey ? 'Using key from .env (leave blank to keep)' : form.provider === 'gemini' ? 'AIza…  (from Google AI Studio)' : 'sk-…'}
-              value={form.apiKey}
-              onChange={set('apiKey')}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-stone-200">
-            <input type="checkbox" className="h-4 w-4 rounded border-stone-300 text-ink-700" checked={form.disabled} onChange={set('disabled')} />
-            Always use the local extractor (ignore any API key)
-          </label>
+        <div className="space-y-3" role="radiogroup" aria-label="Study engine">
+          {/* Local AI option */}
           <button
             type="button"
-            className="btn-secondary btn-sm"
-            onClick={handleTest}
-            disabled={testing || (!form.apiKey.trim() && !form.baseUrl.trim() && !envHasKey)}
+            role="radio"
+            aria-checked={engine === 'local'}
+            onClick={() => setEngine('local')}
+            className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+              engine === 'local'
+                ? 'border-ink-500 bg-ink-50/70 ring-1 ring-ink-400 dark:border-ink-400 dark:bg-ink-950/70 dark:ring-ink-500'
+                : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-700'
+            }`}
           >
-            {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
-            {testing ? 'Testing…' : 'Test connection'}
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-200">
+              <Cpu className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-stone-900 dark:text-stone-100">Local AI (Offline)</span>
+                {engine === 'local' && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-600 text-white dark:bg-ink-500">
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+                Runs instantly in your browser with zero network calls. Great for fast offline study kits and private notes.
+              </p>
+            </div>
+          </button>
+
+          {/* Gemini AI option */}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={engine === 'gemini'}
+            disabled={!geminiReady}
+            onClick={() => geminiReady && setEngine('gemini')}
+            className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+              engine === 'gemini'
+                ? 'border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-400 dark:border-emerald-500 dark:bg-emerald-950/50 dark:ring-emerald-600'
+                : 'border-stone-200 bg-white hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-700'
+            }`}
+          >
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-stone-900 dark:text-stone-100">Gemini AI</span>
+                  <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                    {config.model}
+                  </span>
+                </div>
+                {engine === 'gemini' && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white">
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
+                {geminiReady
+                  ? 'Uses Google Gemini for deeper scenario questions, richer summaries, and open-ended tutoring. Falls back to Local AI on network errors.'
+                  : 'Not configured on this deployment yet. Add VITE_LLM_API_KEY (or a proxy VITE_LLM_BASE_URL) in .env.local to enable Gemini.'}
+              </p>
+            </div>
           </button>
         </div>
+
+        {geminiReady && (
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-xs text-stone-500 dark:text-stone-400">Verify Gemini API connectivity</span>
+            <button type="button" className="btn-secondary btn-sm" onClick={handleTest} disabled={testing}>
+              {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
+              {testing ? 'Testing…' : 'Test connection'}
+            </button>
+          </div>
+        )}
 
         {testResult && (
           <div
@@ -179,15 +170,6 @@ export default function SettingsModal({ open, onClose, onSaved }) {
             <p>{testResult.text}</p>
           </div>
         )}
-
-        <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <p>
-            Keys entered here are stored in this browser’s localStorage and sent directly from your browser. Fine for
-            personal use — for a shared deployment, set a Base URL pointing to your own proxy that adds the key
-            server-side.
-          </p>
-        </div>
       </div>
     </Modal>
   );

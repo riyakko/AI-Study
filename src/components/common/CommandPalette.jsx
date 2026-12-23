@@ -147,7 +147,7 @@ export default function CommandPalette({
       {
         id: 'action:settings',
         group: 'Actions',
-        label: 'Open AI settings',
+        label: 'Switch Study Engine (Local AI / Gemini)',
         icon: Settings,
         run: onOpenSettings,
       },
