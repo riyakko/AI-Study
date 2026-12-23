@@ -10,6 +10,7 @@ import {
   ChevronUp,
   AlertCircle,
   Cpu,
+  CheckCircle2,
 } from 'lucide-react';
 import Dropzone from './Dropzone.jsx';
 import SourceStats from './SourceStats.jsx';
@@ -325,11 +326,45 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
               {generating ? 'Generating…' : 'Generate reviewer'}
             </button>
             {generating && (
-              <div className="flex items-center justify-between text-xs text-stone-500" aria-live="polite">
-                <span>{status}</span>
-                <button className="underline" onClick={() => abortRef.current?.abort()}>
-                  Cancel
-                </button>
+              <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-3 dark:border-stone-800 dark:bg-stone-900/80" aria-live="polite">
+                {(() => {
+                  const step = /topic/i.test(status) ? 2 : /generat/i.test(status) ? 1 : 0;
+                  const steps = ['Analyzing notes & structure', 'Building study kit', 'Writing topic quizzes'];
+                  return (
+                    <ol className="space-y-1.5 text-xs">
+                      {steps.map((label, i) => {
+                        const done = i < step;
+                        const active = i === step;
+                        return (
+                          <li
+                            key={label}
+                            className={`flex items-center gap-2 ${
+                              done
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : active
+                                  ? 'font-medium text-stone-900 dark:text-stone-100'
+                                  : 'text-stone-400 dark:text-stone-500'
+                            }`}
+                          >
+                            {done ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                            ) : active ? (
+                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-600 dark:text-ink-300" />
+                            ) : (
+                              <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-current opacity-40" />
+                            )}
+                            <span className="truncate">{active && status ? status : label}</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  );
+                })()}
+                <div className="mt-2.5 flex justify-end border-t border-stone-200/70 pt-2 dark:border-stone-800">
+                  <button type="button" className="text-xs font-medium text-stone-500 underline hover:text-stone-800 dark:hover:text-stone-200" onClick={() => abortRef.current?.abort()}>
+                    Cancel
+                  </button>
+                </div>
               </div>
             )}
             {hasSource && !enoughText && (

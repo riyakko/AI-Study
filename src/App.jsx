@@ -6,6 +6,7 @@ import NewSetView from './components/ingest/NewSetView.jsx';
 import Workspace from './components/workspace/Workspace.jsx';
 import SettingsModal from './components/common/SettingsModal.jsx';
 import ShortcutsModal from './components/common/ShortcutsModal.jsx';
+import CommandPalette from './components/common/CommandPalette.jsx';
 import PrintableSummary from './components/common/PrintableSummary.jsx';
 import Toast from './components/common/Toast.jsx';
 import ErrorBoundary from './components/common/ErrorBoundary.jsx';
@@ -24,6 +25,8 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [modeRequest, setModeRequest] = useState(null);
   const [focusMode, setFocusMode] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     try {
@@ -54,9 +57,14 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Global keyboard shortcuts: `?` opens shortcuts modal; `Esc` exits Focus mode (when no dialog/menu is open).
+  // Global keyboard shortcuts: Ctrl/Cmd+K opens command palette; `?` opens shortcuts modal; `Esc` exits Focus mode.
   useEffect(() => {
     const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
       const editing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
@@ -128,6 +136,7 @@ export default function App() {
           focusMode={inFocus}
           onToggleFocus={() => setFocusMode((f) => !f)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
+          onOpenPalette={() => setPaletteOpen(true)}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((enabled) => !enabled)}
         />
@@ -182,6 +191,7 @@ export default function App() {
                   onExitFocus={() => setFocusMode(false)}
                   onOpenShortcuts={() => setShortcutsOpen(true)}
                   pomodoro={pomodoro}
+                  modeRequest={modeRequest}
                 />
               </ErrorBoundary>
             ) : (
@@ -210,6 +220,22 @@ export default function App() {
         }}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        sets={lib.sets}
+        activeSet={activeSet}
+        darkMode={darkMode}
+        focusMode={inFocus}
+        pomodoro={pomodoro}
+        onSelectSet={lib.selectSet}
+        onSwitchMode={(mode) => setModeRequest({ mode, nonce: Date.now() })}
+        onNew={() => lib.selectSet(null)}
+        onToggleDarkMode={() => setDarkMode((enabled) => !enabled)}
+        onToggleFocus={() => setFocusMode((f) => !f)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
       <Toast toast={toast} onDismiss={dismissToast} />
     </>
   );

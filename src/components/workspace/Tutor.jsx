@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Send, Loader2, Bot, User, Trash2, Sparkles, Cpu, Square } from 'lucide-react';
+import { Send, Loader2, Bot, User, Trash2, Sparkles, Cpu, Square, Copy, Check } from 'lucide-react';
 import RichText from '../common/RichText.jsx';
 import SourceReference from '../common/SourceReference.jsx';
 import ConfirmModal from '../common/ConfirmModal.jsx';
@@ -17,6 +17,7 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
   const [busy, setBusy] = useState(false);
   const [tutorState, setTutorState] = useState({});
   const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState(null);
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -45,6 +46,16 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
   }, [draftRequest]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  const copyReply = async (text, idx) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx((curr) => (curr === idx ? null : curr)), 1800);
+    } catch {
+      onNotify?.('Could not access the clipboard.', 'error');
+    }
+  };
 
   const send = async (text) => {
     const content = text.trim();
@@ -126,7 +137,18 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
               ) : (
                 <>
                   <RichText text={m.content} />
-                  <div className="mt-2"><SourceReference reference={m.sourceRef} /></div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <SourceReference reference={m.sourceRef} />
+                    <button
+                      type="button"
+                      onClick={() => copyReply(m.content, i)}
+                      className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-stone-400 transition-colors hover:bg-stone-200/70 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200"
+                      title="Copy reply"
+                    >
+                      {copiedIdx === i ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                      {copiedIdx === i ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
                 </>
               )}
             </div>

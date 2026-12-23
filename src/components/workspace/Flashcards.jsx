@@ -9,11 +9,15 @@ import {
   Keyboard,
   ListRestart,
   MessagesSquare,
+  Pencil,
+  Check,
+  X,
+  Sparkles,
 } from 'lucide-react';
 import ProgressBar from '../common/ProgressBar.jsx';
 import SourceReference from '../common/SourceReference.jsx';
 import ConfirmModal from '../common/ConfirmModal.jsx';
-import { dueCardCount, isCardDue } from '../../services/progress.js';
+import { dueCardCount, isCardDue, scheduleCardReview } from '../../services/progress.js';
 import { shuffle } from '../../services/textUtils.js';
 
 const FILTERS = [
@@ -28,12 +32,24 @@ const FILTERS = [
  * Interactive 3D flip flashcards.
  * Keys: Space/Enter flip · ←/→ navigate · 1 still learning · 2 mastered · S shuffle.
  */
-export default function Flashcards({ cards, statuses, cardReviews = {}, onSetStatus, onResetStatuses, jumpFilter, onAskTutor }) {
+export default function Flashcards({
+  cards,
+  statuses,
+  cardReviews = {},
+  onSetStatus,
+  onEditCard,
+  onResetStatuses,
+  jumpFilter,
+  onAskTutor,
+}) {
   const [filter, setFilter] = useState('all');
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editFront, setEditFront] = useState('');
+  const [editBack, setEditBack] = useState('');
 
   // Re-sync order when the deck changes (e.g. regenerate/import).
   useEffect(() => {
@@ -76,6 +92,10 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
   useEffect(() => {
     if (index > visible.length - 1) setIndex(Math.max(0, visible.length - 1));
   }, [visible.length, index]);
+
+  useEffect(() => {
+    setEditing(false);
+  }, [index, filter, cards]);
 
   const card = visible[index];
   const { mastered, learning } = useMemo(() => {
@@ -144,6 +164,24 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
   }
 
   const status = card ? statuses[card.id] : null;
+  const nextMasteredDays = card ? scheduleCardReview(cardReviews[card.id], 'mastered').intervalDays : 1;
+  const nextLearningDays = card ? scheduleCardReview(cardReviews[card.id], 'learning').intervalDays : 1;
+
+  const startEditing = () => {
+    if (!card) return;
+    setEditFront(card.front);
+    setEditBack(card.back);
+    setEditing(true);
+  };
+
+  const saveEdit = (e) => {
+    e.preventDefault();
+    const front = editFront.trim();
+    const back = editBack.trim();
+    if (!card || !front || !back) return;
+    onEditCard?.(card.id, { front, back });
+    setEditing(false);
+  };
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -213,38 +251,82 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
 
       {card ? (
         <>
-          {/* The card */}
-          <div className="perspective">
-            <button
-              data-flashcard="true"
-              onClick={() => setFlipped((f) => !f)}
-              aria-label={flipped ? 'Showing answer. Click to show question.' : 'Showing question. Click to reveal answer.'}
-              className="relative block h-[320px] w-full text-left sm:h-[340px]"
-            >
-              <div
-                className={`preserve-3d relative h-full w-full transition-transform duration-500 ease-out ${flipped ? 'rotate-y-180' : ''}`}
-              >
-                {/* Front */}
-                <div className="backface-hidden card absolute inset-0 flex flex-col p-6 sm:p-8">
-                  <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Question" />
-                  <div className="flex flex-1 items-center justify-center overflow-y-auto">
-                    <p className="text-center font-serif text-xl font-semibold leading-snug text-stone-900 sm:text-2xl">
-                      {card.front}
-                    </p>
-                  </div>
-                  <p className="text-center text-xs text-stone-400">Click or press Space to flip</p>
-                </div>
-                {/* Back */}
-                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/70 p-6 shadow-card dark:border-ink-800 dark:bg-ink-950/75 dark:shadow-none sm:p-8">
-                  <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Answer" />
-                  <div className="flex flex-1 items-center justify-center overflow-y-auto">
-                    <p className="text-center text-base leading-relaxed text-stone-800 sm:text-lg">{card.back}</p>
-                  </div>
-                  <p className="text-center text-xs text-stone-400">How well did you know it?</p>
-                </div>
+          {/* The card (or inline editor) */}
+          {editing ? (
+            <form className="card space-y-4 p-6 sm:p-7" onSubmit={saveEdit}>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">Edit flashcard</p>
+                <button type="button" className="btn-ghost btn-sm p-1" onClick={() => setEditing(false)} aria-label="Cancel edit">
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            </button>
-          </div>
+              <div>
+                <label className="label" htmlFor="edit-card-front">
+                  Front (Question / Term)
+                </label>
+                <textarea
+                  id="edit-card-front"
+                  rows={2}
+                  className="input resize-y font-serif text-base"
+                  value={editFront}
+                  onChange={(e) => setEditFront(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="edit-card-back">
+                  Back (Answer / Definition)
+                </label>
+                <textarea
+                  id="edit-card-back"
+                  rows={3}
+                  className="input resize-y"
+                  value={editBack}
+                  onChange={(e) => setEditBack(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary btn-sm" disabled={!editFront.trim() || !editBack.trim()}>
+                  <Check className="h-3.5 w-3.5" /> Save card
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="perspective">
+              <button
+                data-flashcard="true"
+                onClick={() => setFlipped((f) => !f)}
+                aria-label={flipped ? 'Showing answer. Click to show question.' : 'Showing question. Click to reveal answer.'}
+                className="relative block h-[320px] w-full text-left sm:h-[340px]"
+              >
+                <div
+                  className={`preserve-3d relative h-full w-full transition-transform duration-500 ease-out ${flipped ? 'rotate-y-180' : ''}`}
+                >
+                  {/* Front */}
+                  <div className="backface-hidden card absolute inset-0 flex flex-col p-6 sm:p-8">
+                    <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Question" />
+                    <div className="flex flex-1 items-center justify-center overflow-y-auto">
+                      <p className="text-center font-serif text-xl font-semibold leading-snug text-stone-900 sm:text-2xl">
+                        {card.front}
+                      </p>
+                    </div>
+                    <p className="text-center text-xs text-stone-400">Click or press Space to flip</p>
+                  </div>
+                  {/* Back */}
+                  <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/70 p-6 shadow-card dark:border-ink-800 dark:bg-ink-950/75 dark:shadow-none sm:p-8">
+                    <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Answer" />
+                    <div className="flex flex-1 items-center justify-center overflow-y-auto">
+                      <p className="text-center text-base leading-relaxed text-stone-800 sm:text-lg">{card.back}</p>
+                    </div>
+                    <p className="text-center text-xs text-stone-400">How well did you know it?</p>
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
 
           {/* Controls */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -261,7 +343,11 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
                 onClick={() => mark('learning')}
                 aria-pressed={status === 'learning'}
               >
-                <CircleDashed className="h-4 w-4" /> Still learning
+                <CircleDashed className="h-4 w-4" />
+                <span>Still learning</span>
+                <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums dark:bg-white/10">
+                  {nextLearningDays}d
+                </span>
               </button>
               <button
                 className={`btn flex-1 border sm:flex-none ${
@@ -272,7 +358,11 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
                 onClick={() => mark('mastered')}
                 aria-pressed={status === 'mastered'}
               >
-                <CheckCircle2 className="h-4 w-4" /> Mastered
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Mastered</span>
+                <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums dark:bg-white/10">
+                  {nextMasteredDays}d
+                </span>
               </button>
             </div>
             <button className="btn-secondary px-3" onClick={() => go(1)} aria-label="Next card (Right arrow)">
@@ -280,8 +370,13 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
             </button>
           </div>
 
-          {onAskTutor && (
-            <div className="mt-3 flex justify-center">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {onEditCard && !editing && (
+              <button type="button" className="btn-ghost btn-sm" onClick={startEditing}>
+                <Pencil className="h-3.5 w-3.5" /> Edit card
+              </button>
+            )}
+            {onAskTutor && (
               <button
                 type="button"
                 className="btn-ghost btn-sm text-ink-700 hover:bg-ink-50"
@@ -293,10 +388,28 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
               >
                 <MessagesSquare className="h-3.5 w-3.5" /> Ask Tutor about this
               </button>
-            </div>
-          )}
+            )}
+          </div>
           <div className="mt-3 flex justify-center"><SourceReference reference={card.sourceRef} /></div>
         </>
+      ) : filter === 'due' ? (
+        <div className="card p-10 text-center">
+          <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <p className="font-serif text-xl font-semibold text-stone-900">All caught up!</p>
+          <p className="mt-1 text-sm text-stone-500">Every card in this deck is scheduled for a future review.</p>
+          <button
+            type="button"
+            className="btn-secondary btn-sm mt-4"
+            onClick={() => {
+              setFilter('all');
+              setIndex(0);
+            }}
+          >
+            Browse all {cards.length} cards
+          </button>
+        </div>
       ) : (
         <div className="card p-10 text-center">
           <p className="font-serif text-lg text-stone-800">No cards in this view.</p>

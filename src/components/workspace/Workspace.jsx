@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Layers,
@@ -45,8 +45,12 @@ const MODES = [
 ];
 
 /** The study workspace for one set: header, progress, mode tabs and the active mode. */
-export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts, pomodoro }) {
+export default function Workspace({ set, lib, onNotify, engineVersion, focusMode = false, onExitFocus, onOpenShortcuts, pomodoro, modeRequest }) {
   const [mode, setMode] = useState('guide');
+
+  useEffect(() => {
+    if (modeRequest?.mode) setMode(modeRequest.mode);
+  }, [modeRequest]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [weightInfoOpen, setWeightInfoOpen] = useState(false);
@@ -83,6 +87,17 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
       } else delete cardReviews[cardId];
       return { ...p, cards, cardReviews, activity };
     });
+
+  const editCard = (cardId, { front, back }) => {
+    lib.updateSet(set.id, (s) => ({
+      ...s,
+      reviewer: {
+        ...s.reviewer,
+        flashcards: s.reviewer.flashcards.map((c) => (c.id === cardId ? { ...c, front, back } : c)),
+      },
+    }));
+    onNotify('Flashcard updated.', 'success');
+  };
 
   /** Store one finished topic round: attempt history + per-question seen/correct. */
   const recordTopicAttempt = (topicId, attempt) =>
@@ -449,6 +464,7 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
           statuses={set.progress.cards}
           cardReviews={set.progress.cardReviews}
           onSetStatus={setCardStatus}
+          onEditCard={editCard}
           onResetStatuses={() => lib.updateProgress(set.id, (p) => ({ ...p, cards: {}, cardReviews: {} }))}
           jumpFilter={cardJump}
           onAskTutor={askTutor}

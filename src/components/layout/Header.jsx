@@ -1,4 +1,4 @@
-import { Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun } from 'lucide-react';
+import { Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun, Search } from 'lucide-react';
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
 
 function ParallaxLogo() {
@@ -23,6 +23,7 @@ export default function Header({
   focusMode,
   onToggleFocus,
   onOpenShortcuts,
+  onOpenPalette,
   darkMode,
   onToggleDarkMode,
 }) {
@@ -55,6 +56,19 @@ export default function Header({
         </button>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {onOpenPalette && (
+            <button
+              className="btn-secondary btn-sm hidden items-center gap-2 text-stone-500 md:inline-flex dark:text-stone-400"
+              onClick={onOpenPalette}
+              title="Command palette (Ctrl+K)"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="text-xs">Search…</span>
+              <kbd className="rounded border border-stone-200 bg-stone-50 px-1 py-0.5 font-sans text-[10px] text-stone-400 dark:border-stone-700 dark:bg-stone-800">
+                ⌘K
+              </kbd>
+            </button>
+          )}
           {hasActiveSet && (
             <button
               className={`btn-secondary btn-sm ${focusMode ? 'border-ink-300 bg-ink-50 text-ink-800' : ''}`}

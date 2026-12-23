@@ -5,6 +5,7 @@ const GROUPS = [
   {
     title: 'General & Navigation',
     items: [
+      { keys: ['Ctrl/⌘', 'K'], desc: 'Open command palette' },
       { keys: ['?'], desc: 'Open or close keyboard shortcuts' },
       { keys: ['Esc'], desc: 'Close dialogs/menus or exit Focus mode' },
     ],

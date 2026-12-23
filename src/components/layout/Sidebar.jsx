@@ -312,9 +312,11 @@ export default function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-72 shrink-0 border-r border-stone-200/90 bg-stone-50/70 dark:border-stone-800/90 dark:bg-stone-950/60 lg:block">
-        {content}
-      </aside>
+      {sets.length > 0 && (
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-72 shrink-0 border-r border-stone-200/90 bg-stone-50/70 dark:border-stone-800/90 dark:bg-stone-950/60 lg:block">
+          {content}
+        </aside>
+      )}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-stone-950/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
