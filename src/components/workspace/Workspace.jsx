@@ -60,7 +60,10 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
 
   const { reviewer } = set;
   const progress = useMemo(() => computeProgress(set), [set]);
-  const cardsDue = dueCardCount(reviewer.flashcards, set.progress.cardReviews);
+  const cardsDue = useMemo(
+    () => dueCardCount(reviewer.flashcards, set.progress.cardReviews),
+    [reviewer.flashcards, set.progress.cardReviews],
+  );
 
   /* ------------------------------ handlers ------------------------------- */
   const setCardStatus = (cardId, status) =>

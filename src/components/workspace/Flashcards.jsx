@@ -76,8 +76,16 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
   }, [visible.length, index]);
 
   const card = visible[index];
-  const mastered = cards.filter((c) => statuses[c.id] === 'mastered').length;
-  const learning = cards.filter((c) => statuses[c.id] === 'learning').length;
+  const { mastered, learning } = useMemo(() => {
+    let m = 0;
+    let l = 0;
+    cards.forEach((c) => {
+      if (statuses[c.id] === 'mastered') m += 1;
+      else if (statuses[c.id] === 'learning') l += 1;
+    });
+    return { mastered: m, learning: l };
+  }, [cards, statuses]);
+  const dueCount = useMemo(() => dueCardCount(cards, cardReviews), [cards, cardReviews]);
 
   const go = useCallback(
     (delta) => {
@@ -172,7 +180,7 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
                 setFlipped(false);
               }}
             >
-              {f.id === 'due' ? `${f.label} (${dueCardCount(cards, cardReviews)})` : f.label}
+              {f.id === 'due' ? `${f.label} (${dueCount})` : f.label}
             </button>
           ))}
         </div>

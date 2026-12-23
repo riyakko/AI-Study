@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Target } from 'lucide-react';
 import { nextStudyRecommendation, pct, topicMasteryTrend } from '../../services/progress.js';
 
@@ -5,8 +6,8 @@ const SERIES_COLORS = ['#3563b0', '#059669', '#d97706', '#e11d48', '#0891b2', '#
 const CHART = { left: 42, right: 620, top: 14, bottom: 166 };
 
 export default function ProgressTrends({ set, onStudyNext }) {
-  const trend = topicMasteryTrend(set);
-  const recommendation = nextStudyRecommendation(set);
+  const trend = useMemo(() => topicMasteryTrend(set), [set]);
+  const recommendation = useMemo(() => nextStudyRecommendation(set), [set]);
   const hasPoints = trend.topics.some((topic) => topic.points.length);
   const x = (index) => CHART.left + (index / Math.max(1, trend.days.length - 1)) * (CHART.right - CHART.left);
   const y = (score) => CHART.bottom - score * (CHART.bottom - CHART.top);

@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLibrary, saveLibrary, emptyProgress } from '../services/storage.js';
+import {
+  clearAllSourceTexts,
+  deleteSourceText,
+  isIndexedDbAvailable,
+  isSourcePersistedInIdb,
+  loadSourceText,
+  saveSourceText,
+} from '../services/sourceStore.js';
 import { uid } from '../services/textUtils.js';
 
 /**
@@ -43,6 +51,38 @@ export function useStudyLibrary() {
     };
   }, []);
 
+  // Hydrate offloaded source texts from IndexedDB and migrate inline texts to IndexedDB.
+  useEffect(() => {
+    if (!isIndexedDbAvailable()) return undefined;
+    let cancelled = false;
+    (async () => {
+      const initial = latest.current.sets;
+      const toHydrate = initial.filter((s) => s.source?.storedInIdb && !s.source?.text);
+      const toMigrate = initial.filter((s) => s.source?.text && !isSourcePersistedInIdb(s.id));
+
+      if (toHydrate.length) {
+        const loaded = await Promise.all(toHydrate.map(async (s) => [s.id, await loadSourceText(s.id)]));
+        const byId = new Map(loaded.filter(([, text]) => typeof text === 'string' && text.length > 0));
+        if (!cancelled && byId.size) {
+          setLibrary((lib) => ({
+            ...lib,
+            sets: lib.sets.map((s) => (byId.has(s.id) && !s.source?.text ? { ...s, source: { ...s.source, text: byId.get(s.id) } } : s)),
+          }));
+        }
+      }
+
+      if (toMigrate.length) {
+        const results = await Promise.all(toMigrate.map((s) => saveSourceText(s.id, s.source.text)));
+        if (!cancelled && results.some(Boolean)) {
+          saveLibrary(latest.current);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const activeSet = useMemo(
     () => library.sets.find((s) => s.id === library.activeId) || null,
     [library.sets, library.activeId],
@@ -50,6 +90,11 @@ export function useStudyLibrary() {
 
   const addSet = useCallback((set) => {
     setLibrary((lib) => ({ sets: [set, ...lib.sets], activeId: set.id }));
+    if (set.source?.text && isIndexedDbAvailable()) {
+      saveSourceText(set.id, set.source.text).then((ok) => {
+        if (ok) saveLibrary(latest.current);
+      });
+    }
   }, []);
 
   const selectSet = useCallback((id) => {
@@ -102,13 +147,18 @@ export function useStudyLibrary() {
       createdAt: now,
       updatedAt: now,
       lastStudiedAt: now,
-      source: { ...orig.source },
+      source: { ...orig.source, storedInIdb: false },
       reviewer: { ...orig.reviewer, title: copyTitle },
       meta: { ...orig.meta },
       progress: emptyProgress(),
       chat: [],
     };
     setLibrary((lib) => ({ sets: [created, ...lib.sets], activeId: created.id }));
+    if (created.source?.text && isIndexedDbAvailable()) {
+      saveSourceText(created.id, created.source.text).then((ok) => {
+        if (ok) saveLibrary(latest.current);
+      });
+    }
     return created;
   }, []);
 
@@ -117,9 +167,13 @@ export function useStudyLibrary() {
       sets: lib.sets.filter((s) => s.id !== id),
       activeId: lib.activeId === id ? null : lib.activeId,
     }));
+    deleteSourceText(id);
   }, []);
 
-  const clearAll = useCallback(() => setLibrary({ sets: [], activeId: null }), []);
+  const clearAll = useCallback(() => {
+    setLibrary({ sets: [], activeId: null });
+    clearAllSourceTexts();
+  }, []);
 
   return {
     sets: library.sets,

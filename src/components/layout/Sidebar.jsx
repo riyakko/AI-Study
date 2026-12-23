@@ -40,6 +40,11 @@ export default function Sidebar({
 
   const sorted = useMemo(() => [...sets].sort((a, b) => b.lastStudiedAt.localeCompare(a.lastStudiedAt)), [sets]);
 
+  const progressById = useMemo(
+    () => new Map(sets.map((s) => [s.id, computeProgress(s)])),
+    [sets],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return sorted;
@@ -122,7 +127,7 @@ export default function Sidebar({
         )}
 
         {filtered.map((set) => {
-          const p = computeProgress(set);
+          const p = progressById.get(set.id) || computeProgress(set);
           const active = set.id === activeId;
           const menuOpen = menuId === set.id;
           const isRenaming = renamingId === set.id;

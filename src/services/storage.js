@@ -9,12 +9,15 @@ import { normalizeReviewer } from './reviewerGenerator.js';
 import { computeStats } from './textStats.js';
 import { uid } from './textUtils.js';
 import { attachSourceReferences, persistSourceReferences } from './sourceReferences.js';
+import { isIndexedDbAvailable, isSourcePersistedInIdb, loadSourceText } from './sourceStore.js';
 
 const STORAGE_KEY = 'ai-reviewer:library:v1';
 export const EXPORT_SCHEMA = 'ai-reviewer/study-set';
 export const EXPORT_VERSION = 1;
-/** Max source characters kept per set in storage (keeps the library under quota). */
+/** Max source characters kept per set in localStorage fallback. */
 export const MAX_STORED_SOURCE = 150000;
+/** Max source characters kept per set in IndexedDB. */
+export const MAX_IDB_SOURCE = 2000000;
 
 export function emptyProgress() {
   return {
@@ -35,7 +38,8 @@ export function emptyProgress() {
 export function createStudySet({ source, reviewer, meta, courseMeta }) {
   const now = new Date().toISOString();
   const text = source.text || '';
-  const storedText = text.slice(0, MAX_STORED_SOURCE);
+  const maxLen = isIndexedDbAvailable() ? MAX_IDB_SOURCE : MAX_STORED_SOURCE;
+  const storedText = text.slice(0, maxLen);
   return {
     id: uid('set'),
     title: reviewer.title,
@@ -47,7 +51,8 @@ export function createStudySet({ source, reviewer, meta, courseMeta }) {
       type: source.type || 'text',
       pages: source.pages,
       text: storedText,
-      truncated: text.length > MAX_STORED_SOURCE,
+      truncated: text.length > maxLen,
+      storedInIdb: false,
       references: persistSourceReferences(storedText, source.references || []),
       stats: source.stats || computeStats(text),
       courseMeta: courseMeta || { codes: [], titles: [] }, // identifies the course itself; kept out of questions
@@ -76,21 +81,40 @@ export function loadLibrary() {
   }
 }
 
+/** Build a localStorage-safe snapshot (omits source.text when already persisted in IndexedDB). */
+function toStorageSnapshot(library) {
+  return {
+    ...library,
+    sets: library.sets.map((s) => {
+      const inIdb = Boolean(s.source?.storedInIdb || isSourcePersistedInIdb(s.id));
+      if (inIdb) {
+        return { ...s, source: { ...s.source, text: '', storedInIdb: true } };
+      }
+      const text = s.source?.text || '';
+      if (text.length > MAX_STORED_SOURCE) {
+        return { ...s, source: { ...s.source, text: text.slice(0, MAX_STORED_SOURCE) } };
+      }
+      return s;
+    }),
+  };
+}
+
 /**
  * Persist the library. Returns { ok, trimmed, error }.
- * On quota errors, progressively drops source text from the oldest sets.
+ * On quota errors, progressively drops inline source text from the oldest sets.
  */
 export function saveLibrary(library) {
+  const snapshot = toStorageSnapshot(library);
   const attempt = (lib) => localStorage.setItem(STORAGE_KEY, JSON.stringify(lib));
   try {
-    attempt(library);
+    attempt(snapshot);
     return { ok: true };
   } catch (err) {
     if (!isQuotaError(err)) return { ok: false, error: 'Browser storage is unavailable.' };
   }
   // Trim source text from oldest → newest until it fits.
-  const sets = [...library.sets].sort((a, b) => a.lastStudiedAt.localeCompare(b.lastStudiedAt));
-  const trimmedSets = library.sets.map((s) => ({ ...s, source: { ...s.source } }));
+  const sets = [...snapshot.sets].sort((a, b) => a.lastStudiedAt.localeCompare(b.lastStudiedAt));
+  const trimmedSets = snapshot.sets.map((s) => ({ ...s, source: { ...s.source } }));
   for (const s of sets) {
     const target = trimmedSets.find((t) => t.id === s.id);
     if (!target.source.text) continue;
@@ -98,8 +122,8 @@ export function saveLibrary(library) {
     target.source.references = [];
     target.source.truncated = true;
     try {
-      attempt({ ...library, sets: trimmedSets });
-      return { ok: true, trimmed: true, library: { ...library, sets: trimmedSets } };
+      attempt({ ...snapshot, sets: trimmedSets });
+      return { ok: true, trimmed: true, library: { ...snapshot, sets: trimmedSets } };
     } catch (err) {
       if (!isQuotaError(err)) break;
     }
@@ -119,9 +143,16 @@ export function isStudySetExport(data) {
   return Boolean(data && data.schema === EXPORT_SCHEMA && data.set && data.set.reviewer);
 }
 
-/** Trigger a browser download of a study set as JSON. */
-export function exportStudySet(set) {
-  const payload = { schema: EXPORT_SCHEMA, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), set };
+/** Trigger a browser download of a study set as JSON (hydrating full source text from IndexedDB if needed). */
+export async function exportStudySet(set) {
+  let exportSet = set;
+  if (!set.source?.text && set.source?.storedInIdb) {
+    const text = (await loadSourceText(set.id)) || '';
+    exportSet = { ...set, source: { ...set.source, text, storedInIdb: false } };
+  } else if (set.source?.storedInIdb) {
+    exportSet = { ...set, source: { ...set.source, storedInIdb: false } };
+  }
+  const payload = { schema: EXPORT_SCHEMA, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), set: exportSet };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -153,6 +184,7 @@ function sanitizeSet(set) {
   if (!Array.isArray(progress.activity)) progress.activity = [];
   const now = new Date().toISOString();
   const text = typeof set.source?.text === 'string' ? set.source.text : '';
+  const storedInIdb = Boolean(set.source?.storedInIdb);
   const validReferences = Array.isArray(set.source?.references)
     ? set.source.references.filter(
         (reference) =>
@@ -160,7 +192,7 @@ function sanitizeSet(set) {
           Number.isInteger(reference.end) &&
           reference.start >= 0 &&
           reference.end > reference.start &&
-          reference.end <= text.length,
+          (storedInIdb ? true : reference.end <= text.length),
       )
     : [];
   const hasCitations =
@@ -180,6 +212,7 @@ function sanitizeSet(set) {
       pages: set.source?.pages,
       text,
       truncated: Boolean(set.source?.truncated),
+      storedInIdb,
       references: validReferences,
       stats: set.source?.stats || computeStats(text),
       courseMeta: set.source?.courseMeta || { codes: [], titles: [] },
