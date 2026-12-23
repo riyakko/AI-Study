@@ -17,8 +17,12 @@ import { normalizeAnswer, stem, splitSentences, STOPWORDS } from './textUtils.js
 const CODE_SOURCE = '\\b[A-Z]{2,5}[\\s-]?\\d{2,4}[A-Z]?\\b';
 const CODE_RE = new RegExp(CODE_SOURCE, 'g');
 const LABELLED_CODE_RE = /\b(?:course|subject|class|module|unit)\s*(?:code|no\.?|number|#)\s*[:\-–]?\s*([A-Za-z]{1,6}[\s-]?\d{1,4}[A-Za-z]?)/gi;
+/** Common technical/scientific standards & identifiers that match CODE_RE but are not course codes. */
+const NON_COURSE_CODE_RE =
+  /^(?:SHA|AES|DES|RSA|UTF|ISO|RFC|IEEE|ANSI|ITU|HTTP|HTML|CSS|TLS|SSL|TCP|UDP|IPV|SQL|XML|ES|ECMA|COVID|SARS|HIV|CRC|MPEG|MP|WIN|ARM|AMD|USB|PCI|NVME|HDMI|BASE|RGB|RGBA|CMYK|ASCII|POSIX)\d/i;
 
 const normCode = (c = '') => c.toUpperCase().replace(/[\s-]+/g, '');
+const isLikelyCourseCode = (c = '') => !NON_COURSE_CODE_RE.test(normCode(c));
 
 /** Headings (slides / sections) that never contain study content. */
 const ADMIN_HEADING_RE =
@@ -86,7 +90,7 @@ export function detectCourseMeta({ text = '', filename = '', hints = {} } = {}) 
   // 1) File name: "CS101 - Operating Systems (Week 3).pptx"
   if (filename && !/^(pasted notes|sample|\d+ files)/i.test(filename)) {
     const base = filename.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ');
-    (base.match(CODE_RE) || []).forEach((c) => codes.add(normCode(c)));
+    (base.match(CODE_RE) || []).filter(isLikelyCourseCode).forEach((c) => codes.add(normCode(c)));
     addTitle(base.replace(CODE_RE, ' ').replace(/\b(week|lecture|module|unit|chapter|session|part)\s*\d+\b/gi, ' '));
   }
 
@@ -96,7 +100,7 @@ export function detectCourseMeta({ text = '', filename = '', hints = {} } = {}) 
 
   // 2) Codes in the front matter or explicitly labelled anywhere.
   head.forEach((line) => {
-    if (line.split(/\s+/).length <= 14) (line.match(CODE_RE) || []).forEach((c) => codes.add(normCode(c)));
+    if (line.split(/\s+/).length <= 14) (line.match(CODE_RE) || []).filter(isLikelyCourseCode).forEach((c) => codes.add(normCode(c)));
   });
   let m;
   LABELLED_CODE_RE.lastIndex = 0;
@@ -106,7 +110,9 @@ export function detectCourseMeta({ text = '', filename = '', hints = {} } = {}) 
   const shortCodeCounts = new Map();
   lines.forEach((line) => {
     if (line.split(/\s+/).length > 12) return;
-    (line.match(CODE_RE) || []).forEach((c) => shortCodeCounts.set(normCode(c), (shortCodeCounts.get(normCode(c)) || 0) + 1));
+    (line.match(CODE_RE) || [])
+      .filter(isLikelyCourseCode)
+      .forEach((c) => shortCodeCounts.set(normCode(c), (shortCodeCounts.get(normCode(c)) || 0) + 1));
   });
   shortCodeCounts.forEach((n, c) => {
     if (n >= 3) codes.add(c);
@@ -151,9 +157,7 @@ export function stripCourseCodes(text = '') {
 export function containsCourseCode(text = '', meta = { codes: [] }) {
   if (!meta.codes?.length) return false;
   const found = (text.match(CODE_RE) || []).map(normCode);
-  if (found.some((c) => meta.codes.includes(c))) return true;
-  const squashed = normCode(text);
-  return meta.codes.some((c) => c.length >= 4 && squashed.includes(c));
+  return found.some((c) => meta.codes.includes(c));
 }
 
 /** True when the text *is* the course title (not just mentions the topic). */

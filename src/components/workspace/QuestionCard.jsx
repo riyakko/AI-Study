@@ -76,6 +76,7 @@ export default function QuestionCard({
   useEffect(() => {
     const onKey = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Enter' && answered) {
         e.preventDefault();

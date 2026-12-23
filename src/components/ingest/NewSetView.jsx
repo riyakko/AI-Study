@@ -118,7 +118,7 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     const source =
       tab === 'paste'
         ? { text: pasteText, name: 'Pasted notes', type: 'text', references: buildSourceReferences(pasteText, 'Pasted notes') }
-        : { text: draft.text, name: draft.name, type: draft.type, pages: draft.pages, meta: draft.meta };
+        : { text: draft.text, name: draft.name, type: draft.type, pages: draft.pages, references: draft.references, meta: draft.meta };
     setGenerating(true);
     setError('');
     const controller = new AbortController();

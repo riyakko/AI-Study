@@ -95,6 +95,7 @@ export function saveLibrary(library) {
     const target = trimmedSets.find((t) => t.id === s.id);
     if (!target.source.text) continue;
     target.source.text = '';
+    target.source.references = [];
     target.source.truncated = true;
     try {
       attempt({ ...library, sets: trimmedSets });
@@ -152,6 +153,21 @@ function sanitizeSet(set) {
   if (!Array.isArray(progress.activity)) progress.activity = [];
   const now = new Date().toISOString();
   const text = typeof set.source?.text === 'string' ? set.source.text : '';
+  const validReferences = Array.isArray(set.source?.references)
+    ? set.source.references.filter(
+        (reference) =>
+          Number.isInteger(reference.start) &&
+          Number.isInteger(reference.end) &&
+          reference.start >= 0 &&
+          reference.end > reference.start &&
+          reference.end <= text.length,
+      )
+    : [];
+  const hasCitations =
+    Boolean(reviewer.studyGuide.summarySource) ||
+    reviewer.flashcards.some((c) => c.sourceRef) ||
+    reviewer.quiz.some((q) => q.sourceRef) ||
+    reviewer.cloze.some((c) => c.sourceRef);
   return {
     id: set.id || uid('set'),
     title: String(set.title || reviewer.title),
@@ -164,19 +180,18 @@ function sanitizeSet(set) {
       pages: set.source?.pages,
       text,
       truncated: Boolean(set.source?.truncated),
-      references: Array.isArray(set.source?.references)
-        ? set.source.references.filter((reference) => Number.isInteger(reference.start) && Number.isInteger(reference.end) && reference.start >= 0 && reference.end > reference.start && reference.end <= text.length)
-        : [],
+      references: validReferences,
       stats: set.source?.stats || computeStats(text),
       courseMeta: set.source?.courseMeta || { codes: [], titles: [] },
     },
-    reviewer: attachSourceReferences(reviewer, {
-      text,
-      name: set.source?.name || 'Imported',
-      references: Array.isArray(set.source?.references)
-        ? set.source.references.filter((reference) => Number.isInteger(reference.start) && Number.isInteger(reference.end) && reference.start >= 0 && reference.end > reference.start && reference.end <= text.length)
-        : [],
-    }),
+    reviewer:
+      text && !hasCitations
+        ? attachSourceReferences(reviewer, {
+            text,
+            name: set.source?.name || 'Imported',
+            references: validReferences,
+          })
+        : reviewer,
     meta: set.meta || { engine: 'local' },
     progress,
     chat: Array.isArray(set.chat)

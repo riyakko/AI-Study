@@ -166,13 +166,20 @@ ${topic.excerpt}
 
 const str = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const normalizeSourceRef = (ref) =>
+  ref && typeof ref === 'object' && typeof ref.quote === 'string' && ref.quote.trim()
+    ? { sourceName: str(ref.sourceName) || 'Source', location: str(ref.location), quote: ref.quote.trim() }
+    : undefined;
 
 function normalizeGuide(guide = {}) {
   const glossary = Array.isArray(guide.glossary)
-    ? guide.glossary.map((g) => ({ term: str(g?.term), definition: str(g?.definition) })).filter((g) => g.term && g.definition)
+    ? guide.glossary
+        .map((g) => ({ term: str(g?.term), definition: str(g?.definition), sourceRef: normalizeSourceRef(g?.sourceRef) }))
+        .filter((g) => g.term && g.definition)
     : [];
   return {
     summary: str(guide.summary),
+    summarySource: normalizeSourceRef(guide.summarySource),
     takeaways: Array.isArray(guide.takeaways) ? guide.takeaways.map(str).filter(Boolean) : [],
     sections: Array.isArray(guide.sections)
       ? guide.sections
@@ -186,7 +193,7 @@ function normalizeGuide(guide = {}) {
 
 function normalizeFlashcards(list) {
   return (Array.isArray(list) ? list : [])
-    .map((c) => ({ id: str(c?.id) || uid('card'), front: str(c?.front), back: str(c?.back), tag: str(c?.tag) }))
+    .map((c) => ({ id: str(c?.id) || uid('card'), front: str(c?.front), back: str(c?.back), tag: str(c?.tag), sourceRef: normalizeSourceRef(c?.sourceRef) }))
     .filter((c) => c.front && c.back);
 }
 
@@ -204,6 +211,7 @@ function normalizeQuestion(q) {
     explanation: str(q?.explanation),
     difficulty,
     type: str(q?.type) || 'concept',
+    sourceRef: normalizeSourceRef(q?.sourceRef),
   };
   const uniqueOptions = new Set(options.map((o) => o.toLowerCase())).size === options.length;
   const ok =
@@ -236,6 +244,7 @@ function normalizeCloze(list) {
         sentence,
         answer,
         hint: str(c?.hint) || (answer ? `${answer.length} letters, starts with “${answer[0].toUpperCase()}”` : ''),
+        sourceRef: normalizeSourceRef(c?.sourceRef),
       };
     })
     .filter((c) => c.answer && c.sentence.includes('_____'));
@@ -248,6 +257,7 @@ function normalizeTopics(list) {
       title: truncate(str(t?.title) || 'Topic', 80),
       excerpt: str(t?.excerpt).slice(0, 8000),
       questions: normalizeQuiz(t?.questions),
+      sourceRef: normalizeSourceRef(t?.sourceRef),
     }))
     .filter((t) => t.title);
 }

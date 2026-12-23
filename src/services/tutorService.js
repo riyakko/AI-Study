@@ -102,6 +102,7 @@ ${sourceText || '(Source text not stored — rely on the glossary and summary.)'
 /* ------------------------------------------------------------------------ */
 
 const sentenceCache = new Map();
+const MAX_SENTENCE_CACHE = 10;
 function getSentences(set) {
   const key = set.id + ':' + (set.source.text || '').length;
   if (!sentenceCache.has(key)) {
@@ -112,6 +113,10 @@ function getSentences(set) {
       ...set.reviewer.studyGuide.glossary.map((g) => `${g.term}: ${g.definition}`),
       ...set.reviewer.flashcards.map((c) => `${c.front} — ${c.back}`),
     ].map((text) => ({ text, section: '' }));
+    if (sentenceCache.size >= MAX_SENTENCE_CACHE) {
+      const oldestKey = sentenceCache.keys().next().value;
+      sentenceCache.delete(oldestKey);
+    }
     sentenceCache.set(key, fromSource.length ? fromSource : fallback);
   }
   return sentenceCache.get(key);

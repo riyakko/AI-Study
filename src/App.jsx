@@ -110,22 +110,21 @@ export default function App() {
   return (
     <>
       <div className="flex min-h-screen flex-col print:hidden">
-        {!inFocus && (
-          <Header
-            engine={engine}
-            onNew={() => lib.selectSet(null)}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onToggleSidebar={() => setSidebarOpen((o) => !o)}
-            onFocusComplete={handleFocusComplete}
-            onNotify={(m) => notify(m, 'info')}
-            hasActiveSet={Boolean(activeSet)}
-            focusMode={inFocus}
-            onToggleFocus={() => setFocusMode((f) => !f)}
-            onOpenShortcuts={() => setShortcutsOpen(true)}
-            darkMode={darkMode}
-            onToggleDarkMode={() => setDarkMode((enabled) => !enabled)}
-          />
-        )}
+        <Header
+          hidden={inFocus}
+          engine={engine}
+          onNew={() => lib.selectSet(null)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onToggleSidebar={() => setSidebarOpen((o) => !o)}
+          onFocusComplete={handleFocusComplete}
+          onNotify={(m) => notify(m, 'info')}
+          hasActiveSet={Boolean(activeSet)}
+          focusMode={inFocus}
+          onToggleFocus={() => setFocusMode((f) => !f)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((enabled) => !enabled)}
+        />
 
         {!inFocus && lib.storageIssue && (
           <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900" role="alert">

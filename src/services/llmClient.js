@@ -11,7 +11,7 @@ const SETTINGS_KEY = 'ai-reviewer:settings:v1';
 const env = import.meta.env;
 
 export const PROVIDERS = {
-  anthropic: { label: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-5-5' },
+  anthropic: { label: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5' },
   openai: { label: 'OpenAI-compatible', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   gemini: { label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash' },
 };
@@ -144,6 +144,11 @@ export async function chatComplete({ system, messages, maxTokens = 4096, tempera
             }),
           });
   } catch (err) {
+    if (signal?.aborted) {
+      const abortErr = new Error('The AI request was cancelled.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
     if (err?.name === 'AbortError' || err?.name === 'TimeoutError') throw new LlmError('The AI request timed out.');
     throw new LlmError('Could not reach the AI service (network or CORS error).');
   }

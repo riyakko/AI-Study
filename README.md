@@ -71,7 +71,7 @@ All variables are optional. With none set, the app uses the local extractor.
 | --- | --- | --- |
 | `VITE_LLM_PROVIDER` | `gemini`, `anthropic` or `openai` | `openai` means any OpenAI-compatible `/chat/completions` endpoint (OpenAI, OpenRouter, Groq, Together, LM Studio, Ollama `/v1`, etc.) |
 | `VITE_LLM_API_KEY` | `sk-…` | Leave empty when using a proxy |
-| `VITE_LLM_MODEL` | `gemini-2.5-flash`, `claude-sonnet-5-5`, `gpt-4o-mini` | Any model your key can use |
+| `VITE_LLM_MODEL` | `gemini-2.5-flash`, `claude-sonnet-4-5`, `gpt-4o-mini` | Any model your key can use |
 | `VITE_LLM_BASE_URL` | `https://my-proxy.example.com` | Overrides the default API host |
 | `VITE_LLM_MAX_CHARS` | `60000` | Source characters sent to the model |
 

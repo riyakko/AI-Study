@@ -23,7 +23,13 @@ const NS = {
 };
 
 let jszipPromise = null;
-const loadJsZip = () => (jszipPromise ||= import('jszip').then((m) => m.default || m));
+const loadJsZip = () =>
+  (jszipPromise ||= import('jszip')
+    .then((m) => m.default || m)
+    .catch((err) => {
+      jszipPromise = null;
+      throw err;
+    }));
 
 async function openZip(file, kind) {
   const JSZip = await loadJsZip();

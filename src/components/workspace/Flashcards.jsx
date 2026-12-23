@@ -110,7 +110,7 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
     const onKey = (e) => {
       const tag = e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="dialog"]')) return;
       if (e.key === ' ' || (e.key === 'Enter' && (tag !== 'BUTTON' || e.target.dataset.flashcard))) {
         // Space always flips; Enter flips unless another button has focus.
         e.preventDefault();

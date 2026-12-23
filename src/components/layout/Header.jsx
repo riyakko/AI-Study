@@ -2,6 +2,7 @@ import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Su
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
 
 export default function Header({
+  hidden = false,
   engine,
   onNew,
   onOpenSettings,
@@ -17,7 +18,7 @@ export default function Header({
 }) {
   const isAi = engine.mode === 'ai';
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200 bg-paper/90 backdrop-blur">
+    <header className={`sticky top-0 z-30 border-b border-stone-200 bg-paper/90 backdrop-blur ${hidden ? 'hidden' : ''}`}>
       <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
         <button className="btn-ghost p-2 lg:hidden" onClick={onToggleSidebar} aria-label="Open study sets">
           <Menu className="h-5 w-5" />
