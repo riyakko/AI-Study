@@ -49,10 +49,10 @@ const ADMIN_LINE_RE = new RegExp(
 /** Learning-objective phrasing ("Explain how…", "Students should be able to…") — instructions, not facts. */
 const OBJECTIVE_RE = new RegExp(
   [
-    String.raw`^(?:explain|describe|identify|discuss|define|list|compare|contrast|differentiate|distinguish|analy[sz]e|apply|demonstrate|understand|recogni[sz]e|illustrate|outline|summari[sz]e|evaluate|enumerate|appreciate|determine|justify)\s+(?:how|why|what|when|where|the|a|an|of|between|different|various|their|its|and|that|your|each|which|[a-z]+)`,
-    String.raw`^(?:students|learners|you|participants)\s+(?:should|will|must|shall|are expected to|are able to)`,
-    String.raw`(?:should|will|shall) be able to`,
-    String.raw`learning (?:outcome|objective)s?`,
+    String.raw`^(?:explain|describe|identify|discuss|define|list|compare|contrast|differentiate|distinguish|analy[sz]e|apply|demonstrate|understand|recogni[sz]e|illustrate|outline|summari[sz]e|evaluate|enumerate|appreciate|determine|justify)\s+(?:how|why|what|when|where|the|a|an|of|between|different|various|their|its|and|that|your|each|which|[a-z]+)\b`,
+    String.raw`^(?:students|learners|you|participants)\s+(?:should|will|must|shall|are expected to|are able to)\b`,
+    String.raw`\b(?:should|will|shall) be able to\b`,
+    String.raw`\blearning (?:outcome|objective)s?\b`,
   ].join('|'),
   'i',
 );

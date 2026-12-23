@@ -41,16 +41,16 @@ export function clearSavedSettings() {
   }
 }
 
-/** Resolve the effective LLM configuration. */
-export function getLlmConfig() {
-  const saved = loadSavedSettings();
+/** Resolve an LLM configuration from optional overrides, saved settings, env vars, and defaults. */
+export function resolveLlmConfig(overrides = null) {
+  const saved = overrides ?? loadSavedSettings();
   const provider = (saved.provider || env.VITE_LLM_PROVIDER || 'anthropic').toLowerCase();
   const defaults = PROVIDERS[provider] || PROVIDERS.openai;
-  const apiKey = saved.apiKey ?? env.VITE_LLM_API_KEY ?? '';
-  const customBase = saved.baseUrl || env.VITE_LLM_BASE_URL || '';
+  const apiKey = (saved.apiKey || env.VITE_LLM_API_KEY || '').trim();
+  const customBase = (saved.baseUrl || env.VITE_LLM_BASE_URL || '').trim();
   return {
     provider: PROVIDERS[provider] ? provider : 'openai',
-    apiKey: apiKey.trim(),
+    apiKey,
     model: (saved.model || env.VITE_LLM_MODEL || defaults.model).trim(),
     baseUrl: (customBase || defaults.baseUrl).replace(/\/+$/, ''),
     hasCustomBase: Boolean(customBase),
@@ -58,6 +58,11 @@ export function getLlmConfig() {
     // Users can force local mode even when a key exists.
     disabled: Boolean(saved.disabled),
   };
+}
+
+/** Resolve the effective LLM configuration. */
+export function getLlmConfig() {
+  return resolveLlmConfig();
 }
 
 /**
@@ -78,12 +83,12 @@ export class LlmError extends Error {
 
 /**
  * Send a chat completion request.
- * @param {{system?:string, messages:{role:'user'|'assistant', content:string}[], maxTokens?:number, temperature?:number, json?:boolean, signal?:AbortSignal}} req
- *   `json: true` asks Gemini for a JSON-only response (other providers rely on the prompt).
+ * @param {{system?:string, messages:{role:'user'|'assistant', content:string}[], maxTokens?:number, temperature?:number, json?:boolean, signal?:AbortSignal, config?:object}} req
+ *   `json: true` asks Gemini / OpenAI for a JSON-only response (other providers rely on the prompt).
  * @returns {Promise<string>} assistant text
  */
-export async function chatComplete({ system, messages, maxTokens = 4096, temperature = 0.3, json = false, signal }) {
-  const config = getLlmConfig();
+export async function chatComplete({ system, messages, maxTokens = 4096, temperature = 0.3, json = false, signal, config: configOverride }) {
+  const config = configOverride || getLlmConfig();
   if (!isLlmConfigured(config)) throw new LlmError('No LLM configured.');
 
   const timeout = AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined;
@@ -140,6 +145,7 @@ export async function chatComplete({ system, messages, maxTokens = 4096, tempera
               model: config.model,
               max_tokens: maxTokens,
               temperature,
+              ...(json && config.baseUrl.includes('api.openai.com') ? { response_format: { type: 'json_object' } } : {}),
               messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages],
             }),
           });
@@ -211,6 +217,23 @@ export function parseJsonFromModel(text = '') {
       throw new LlmError('The AI returned malformed JSON.');
     }
   }
+}
+
+/** Send a tiny ping to verify the provider, key, model, and base URL. */
+export async function testLlmConnection(draftSettings = null, { signal } = {}) {
+  const config = resolveLlmConfig(draftSettings ? { ...draftSettings, disabled: false } : null);
+  if (!config.apiKey && !config.hasCustomBase) {
+    throw new LlmError('Add an API key or custom Base URL before testing.');
+  }
+  const started = Date.now();
+  await chatComplete({
+    messages: [{ role: 'user', content: 'Reply with OK.' }],
+    maxTokens: 16,
+    temperature: 0,
+    signal,
+    config,
+  });
+  return { ok: true, model: config.model, provider: PROVIDERS[config.provider]?.label || config.provider, ms: Date.now() - started };
 }
 
 /** Short label for the header badge. */
