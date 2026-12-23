@@ -83,10 +83,10 @@ export default function LandingPage({ sets, onStartLearning, onAddNew, onOpenLib
             topic-by-topic quizzes, and a grounded tutor—right in your browser.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-7 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             <button
               type="button"
-              className="btn-primary px-5 py-3 text-sm sm:text-base"
+              className="btn-primary w-full px-5 py-3 text-sm sm:w-auto sm:text-base"
               onClick={onStartLearning}
             >
               <Play className="h-4 w-4" />
@@ -96,7 +96,7 @@ export default function LandingPage({ sets, onStartLearning, onAddNew, onOpenLib
 
             <button
               type="button"
-              className="btn-secondary px-5 py-3 text-sm sm:text-base"
+              className="btn-secondary w-full px-5 py-3 text-sm sm:w-auto sm:text-base"
               onClick={onAddNew}
             >
               <Plus className="h-4 w-4" />
@@ -106,7 +106,7 @@ export default function LandingPage({ sets, onStartLearning, onAddNew, onOpenLib
             {sets.length > 0 && (
               <button
                 type="button"
-                className="btn-ghost px-4 py-3 text-sm sm:text-base"
+                className="btn-ghost w-full px-4 py-3 text-sm sm:w-auto sm:text-base"
                 onClick={onOpenLibrary}
               >
                 <Library className="h-4 w-4" />

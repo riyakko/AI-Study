@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import Header from './components/layout/Header.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
+import MobileNav from './components/layout/MobileNav.jsx';
 import LandingPage from './components/home/LandingPage.jsx';
 import StudySetsPage from './components/library/StudySetsPage.jsx';
 import NewSetView from './components/ingest/NewSetView.jsx';
@@ -224,7 +225,7 @@ export default function App() {
               onClose={() => setSidebarOpen(false)}
             />
           )}
-          <main className="min-w-0 flex-1">
+          <main className={`min-w-0 flex-1 ${inFocus ? '' : 'pb-20 sm:pb-0'}`}>
             {view === 'home' && (
               <div key="view-home" className="animate-fade-in">
                 <LandingPage
@@ -301,6 +302,16 @@ export default function App() {
             )}
           </main>
         </div>
+        {!inFocus && (
+          <MobileNav
+            view={view}
+            setCount={lib.sets.length}
+            onHome={openHome}
+            onOpenLibrary={openLibrary}
+            onNew={openNew}
+            onOpenPalette={() => setPaletteOpen(true)}
+          />
+        )}
       </div>
 
       <PrintableSummary set={activeSet} />

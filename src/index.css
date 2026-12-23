@@ -11,7 +11,7 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-paper text-stone-800 font-sans transition-colors duration-200 dark:bg-stone-950 dark:text-stone-200;
+    @apply overflow-x-hidden bg-paper text-stone-800 font-sans transition-colors duration-200 dark:bg-stone-950 dark:text-stone-200;
   }
   h1, h2, h3 {
     @apply font-serif text-stone-900 dark:text-stone-100;
@@ -38,7 +38,7 @@
 
   /* Buttons */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
+    @apply inline-flex touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
       transition-all duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
   .btn-primary {
@@ -61,9 +61,9 @@
     @apply px-3 py-1.5 text-xs;
   }
 
-  /* Form controls */
+  /* Form controls — 16px on mobile prevents iOS Safari auto-zoom on focus */
   .input {
-    @apply w-full rounded-xl border border-stone-300/90 bg-white px-3 py-2 text-sm text-stone-800
+    @apply w-full rounded-xl border border-stone-300/90 bg-white px-3 py-2 text-base text-stone-800 sm:text-sm
       placeholder:text-stone-400 transition-colors focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-ink-100
       dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:placeholder:text-stone-500
       dark:focus:border-ink-400 dark:focus:ring-ink-900/80;
@@ -113,6 +113,9 @@
   }
   .scrollbar-thin {
     scrollbar-width: thin;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .stagger-1 { animation-delay: 40ms; }
   .stagger-2 { animation-delay: 80ms; }

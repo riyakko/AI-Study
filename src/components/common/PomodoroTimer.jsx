@@ -36,7 +36,7 @@ export default function PomodoroTimer({ pomodoro }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-800 dark:bg-stone-900">
+        <div className="animate-scale-in fixed right-3 top-16 z-40 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-800 dark:bg-stone-900 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-72">
           <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
             {Object.entries(POMODORO_PRESETS).map(([id, p]) => (
               <button

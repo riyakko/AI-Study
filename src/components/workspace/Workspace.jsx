@@ -448,20 +448,20 @@ export default function Workspace({ set, lib, onNotify, engineVersion, focusMode
 
       {/* Mode tabs */}
       <nav
-        className={`sticky z-10 -mx-4 mb-5 bg-paper/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0 ${focusMode ? 'top-0' : 'top-14'}`}
+        className={`sticky z-10 -mx-4 mb-5 bg-paper/95 px-3 py-2 backdrop-blur sm:mx-0 sm:px-0 ${focusMode ? 'top-0' : 'top-14'}`}
         aria-label="Study modes"
       >
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-stone-100 p-1" role="tablist">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-stone-100 p-1 sm:flex" role="tablist">
           {MODES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               role="tab"
               aria-selected={mode === id}
-              className={`tab flex-1 flex-col justify-center gap-0.5 px-2 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${mode === id ? 'tab-active' : ''}`}
+              className={`tab flex-col justify-center gap-0.5 px-1 py-1.5 text-[11px] sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${mode === id ? 'tab-active' : ''}`}
               onClick={() => setMode(id)}
             >
-              <Icon className="h-4 w-4" />
-              {label}
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{label === 'Study Guide' ? 'Guide' : label}</span>
             </button>
           ))}
         </div>

@@ -31,7 +31,7 @@ export default function Toast({ toast, onDismiss }) {
   if (!toast) return null;
   const { icon: Icon, cls } = STYLES[toast.tone] || STYLES.info;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 print:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex justify-center px-4 sm:bottom-4 print:hidden">
       <div role="status" aria-live="polite" className={`animate-scale-in pointer-events-auto flex max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${cls}`}>
         <Icon className="mt-0.5 h-4 w-4 shrink-0" />
         <p className="flex-1">{toast.message}</p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,6 +50,7 @@ export default function Flashcards({
   const [editing, setEditing] = useState(false);
   const [editFront, setEditFront] = useState('');
   const [editBack, setEditBack] = useState('');
+  const touchStartRef = useRef(null);
 
   // Re-sync order when the deck changes (e.g. regenerate/import).
   useEffect(() => {
@@ -295,28 +296,49 @@ export default function Flashcards({
               </div>
             </form>
           ) : (
-            <div className="perspective">
+            <div
+              className="perspective"
+              onTouchStart={(e) => {
+                const t = e.changedTouches?.[0];
+                if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const start = touchStartRef.current;
+                const t = e.changedTouches?.[0];
+                touchStartRef.current = null;
+                if (!start || !t) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                  e.preventDefault();
+                  go(dx < 0 ? 1 : -1);
+                }
+              }}
+            >
               <button
                 data-flashcard="true"
                 onClick={() => setFlipped((f) => !f)}
                 aria-label={flipped ? 'Showing answer. Click to show question.' : 'Showing question. Click to reveal answer.'}
-                className="relative block h-[320px] w-full text-left sm:h-[340px]"
+                className="relative block h-[280px] w-full touch-pan-y text-left sm:h-[340px]"
               >
                 <div
                   className={`preserve-3d relative h-full w-full transition-transform duration-500 ease-out ${flipped ? 'rotate-y-180' : ''}`}
                 >
                   {/* Front */}
-                  <div className="backface-hidden card absolute inset-0 flex flex-col p-6 sm:p-8">
+                  <div className="backface-hidden card absolute inset-0 flex flex-col p-5 sm:p-8">
                     <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Question" />
                     <div className="flex flex-1 items-center justify-center overflow-y-auto">
                       <p className="text-center font-serif text-xl font-semibold leading-snug text-stone-900 sm:text-2xl">
                         {card.front}
                       </p>
                     </div>
-                    <p className="text-center text-xs text-stone-400">Click or press Space to flip</p>
+                    <p className="text-center text-xs text-stone-400">
+                      <span className="sm:hidden">Tap to flip · Swipe to navigate</span>
+                      <span className="hidden sm:inline">Click or press Space to flip</span>
+                    </p>
                   </div>
                   {/* Back */}
-                  <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/70 p-6 shadow-card dark:border-ink-800 dark:bg-ink-950/75 dark:shadow-none sm:p-8">
+                  <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/70 p-5 shadow-card dark:border-ink-800 dark:bg-ink-950/75 dark:shadow-none sm:p-8">
                     <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Answer" />
                     <div className="flex flex-1 items-center justify-center overflow-y-auto">
                       <p className="text-center text-base leading-relaxed text-stone-800 sm:text-lg">{card.back}</p>

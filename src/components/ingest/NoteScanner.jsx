@@ -133,7 +133,7 @@ export default function NoteScanner({ onExtract, busy, progressLabel }) {
       {/* Camera preview or start prompt */}
       {cameraActive ? (
         <div className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-950 dark:border-stone-800">
-          <div className="relative aspect-[4/3] w-full max-h-[380px] overflow-hidden bg-black">
+          <div className="relative aspect-[3/4] max-h-[420px] w-full overflow-hidden bg-black sm:aspect-[4/3] sm:max-h-[380px]">
             <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
             <div className="pointer-events-none absolute inset-4 rounded-xl border border-white/30" aria-hidden="true" />
           </div>
@@ -210,7 +210,7 @@ export default function NoteScanner({ onExtract, busy, progressLabel }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {pages.map((p, idx) => (
               <div key={p.id} className="group relative overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900">
                 <img src={p.url} alt={`Scanned page ${idx + 1}`} className="aspect-[3/4] w-full object-cover" />

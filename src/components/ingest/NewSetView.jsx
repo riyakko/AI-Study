@@ -173,19 +173,19 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Source column */}
         <section className="card p-4 sm:p-5">
-          <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-stone-100 p-1" role="tablist">
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 sm:flex" role="tablist">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 role="tab"
                 aria-selected={tab === id}
-                className={`tab flex-1 justify-center ${tab === id ? 'tab-active' : ''}`}
+                className={`tab justify-center px-2.5 text-xs sm:flex-1 sm:px-3 sm:text-sm ${tab === id ? 'tab-active' : ''}`}
                 onClick={() => {
                   setTab(id);
                   setError('');
                 }}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4 shrink-0" />
                 {label}
               </button>
             ))}

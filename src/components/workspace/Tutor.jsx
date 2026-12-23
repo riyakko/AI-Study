@@ -88,7 +88,7 @@ export default function Tutor({ set, onAppendMessages, onClearChat, onNotify, en
   };
 
   return (
-    <div className="card mx-auto flex h-[calc(100vh-15rem)] min-h-[480px] max-w-3xl flex-col overflow-hidden">
+    <div className="card mx-auto flex h-[calc(100dvh-13rem)] min-h-[400px] max-w-3xl flex-col overflow-hidden sm:h-[calc(100vh-15rem)] sm:min-h-[480px]">
       <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-700 text-white">

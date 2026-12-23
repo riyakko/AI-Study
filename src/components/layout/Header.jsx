@@ -122,7 +122,7 @@ export default function Header({
           )}
           <PomodoroTimer pomodoro={pomodoro} />
           <button
-            className="btn-ghost h-8 w-8 p-0"
+            className="btn-ghost hidden h-8 w-8 p-0 sm:inline-flex"
             onClick={onOpenShortcuts}
             aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts (?)"
