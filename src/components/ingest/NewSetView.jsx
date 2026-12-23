@@ -11,8 +11,10 @@ import {
   AlertCircle,
   Cpu,
   CheckCircle2,
+  Camera,
 } from 'lucide-react';
 import Dropzone from './Dropzone.jsx';
+import NoteScanner from './NoteScanner.jsx';
 import SourceStats from './SourceStats.jsx';
 import { parseFile } from '../../services/fileParser.js';
 import { computeStats } from '../../services/textStats.js';
@@ -24,6 +26,7 @@ import { SAMPLE_SETS } from '../../data/sampleSets.js';
 
 const TABS = [
   { id: 'upload', label: 'Upload files', icon: UploadCloud },
+  { id: 'scan', label: 'Scan notes', icon: Camera },
   { id: 'paste', label: 'Paste notes', icon: ClipboardPaste },
   { id: 'sample', label: 'Try a sample', icon: FlaskConical },
 ];
@@ -67,7 +70,10 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
     let pages = 0;
     try {
       for (const [i, file] of files.entries()) {
-        setParseLabel(`Reading ${file.name}${files.length > 1 ? ` (${i + 1}/${files.length})` : ''}…`);
+        const isImg = file.type?.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name);
+        setParseLabel(
+          `${isImg ? 'Scanning' : 'Reading'} ${file.name}${files.length > 1 ? ` (${i + 1}/${files.length})` : ''}…`,
+        );
         const result = await parseFile(file, ({ page, total }) =>
           setParseLabel(`Extracting text from ${file.name} — page ${page} of ${total}`),
         );
@@ -158,9 +164,9 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
           Turn your notes into a complete study kit.
         </h1>
         <p className="mt-3 leading-relaxed text-stone-600 dark:text-stone-400">
-          Upload lecture slides (PPTX), documents (DOCX, PDF), or notes. Parallax builds a study guide, 3D flashcards,
-          topic-by-topic practice with mastery tracking, and a grounded tutor—while automatically filtering out title
-          pages, course codes, and admin slides.
+          Upload lecture slides (PPTX), documents (DOCX, PDF), photos of notes (JPG, PNG), or scan pages with your
+          camera. Parallax builds a study guide, 3D flashcards, topic-by-topic practice with mastery tracking, and a
+          grounded tutor—while automatically filtering out title pages, course codes, and admin slides.
         </p>
       </div>
 
@@ -186,6 +192,8 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
           </div>
 
           {tab === 'upload' && !draft && <Dropzone onFiles={handleFiles} busy={parsing} progressLabel={parseLabel} />}
+
+          {tab === 'scan' && !draft && <NoteScanner onExtract={handleFiles} busy={parsing} progressLabel={parseLabel} />}
 
           {tab === 'paste' && (
             <div>

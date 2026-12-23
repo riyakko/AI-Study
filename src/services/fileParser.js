@@ -12,12 +12,14 @@ import { normalizeText } from './textUtils.js';
 import { isStudySetExport } from './storage.js';
 import { parseDocx, parsePptx } from './officeParser.js';
 import { buildSourceReferences } from './sourceReferences.js';
+import { extractTextFromImage } from './llmClient.js';
 
-export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.markdown', '.csv', '.json'];
+export const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md', '.markdown', '.csv', '.json', ...IMAGE_EXTENSIONS];
 export const ACCEPT_ATTR =
   ACCEPTED_EXTENSIONS.join(',') +
-  ',application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json';
-export const FILE_TYPE_LABEL = 'PDF, DOCX, PPTX, TXT, MD, CSV or JSON';
+  ',application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/markdown,text/csv,application/json,image/jpeg,image/png,image/webp';
+export const FILE_TYPE_LABEL = 'PDF, DOCX, PPTX, JPG, PNG, TXT, MD, CSV or JSON';
 export const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 
 function extensionOf(name = '') {
@@ -38,6 +40,19 @@ export async function parseFile(file, onProgress) {
   }
   const ext = extensionOf(file.name);
   const isPdf = ext === '.pdf' || file.type === 'application/pdf';
+  const isImage = IMAGE_EXTENSIONS.includes(ext) || /^image\/(jpeg|png|webp)$/i.test(file.type || '');
+
+  if (isImage) {
+    const text = await parseImage(file);
+    return {
+      kind: 'text',
+      text,
+      name: file.name,
+      type: ext ? ext.slice(1) : 'image',
+      pages: 1,
+      references: [{ text, sourceName: file.name, location: 'Image' }],
+    };
+  }
 
   if (ext === '.doc' || ext === '.ppt') {
     throw new Error(`Old Office format (${ext}) isn't supported. Re-save “${file.name}” as ${ext}x and upload again.`);
@@ -88,6 +103,53 @@ export async function parseFile(file, onProgress) {
   }
   const text = normalizeText(raw);
   return { kind: 'text', text, name: file.name, type: ext === '.txt' ? 'txt' : 'md', references: buildSourceReferences(text, file.name) };
+}
+
+/* ------------------------------------------------------------------------ */
+/* Images (JPG / PNG / WebP) via Gemini Vision                              */
+/* ------------------------------------------------------------------------ */
+
+const MAX_IMAGE_EDGE = 1600;
+
+/** Resize/compress an image Blob into a base64 JPEG payload suitable for OCR. */
+export async function prepareImageForOcr(blob) {
+  if (typeof createImageBitmap === 'function' && typeof document !== 'undefined') {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close?.();
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      return { base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' };
+    } catch {
+      /* fall back to raw FileReader */
+    }
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the image file.'));
+    reader.readAsDataURL(blob);
+  });
+  const [header, base64] = dataUrl.split(',');
+  const mimeMatch = header?.match(/data:([^;]+)/);
+  return { base64, mimeType: mimeMatch?.[1] || blob.type || 'image/jpeg' };
+}
+
+async function parseImage(file) {
+  const { base64, mimeType } = await prepareImageForOcr(file);
+  const raw = await extractTextFromImage({ base64, mimeType, name: file.name });
+  const text = normalizeText(raw);
+  if (!text || text.replace(/\s/g, '').length < 15) {
+    throw new Error(`No readable study text found in “${file.name}”. Try a clearer, well-lit photo.`);
+  }
+  return text;
 }
 
 /* ------------------------------------------------------------------------ */

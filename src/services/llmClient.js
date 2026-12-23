@@ -189,6 +189,82 @@ export function parseJsonFromModel(text = '') {
   }
 }
 
+/**
+ * Extract structured study text from an image (handwritten notes, textbook pages,
+ * slides, whiteboards) using Gemini Vision.
+ * @param {{base64:string, mimeType:string, name?:string, signal?:AbortSignal}} args
+ * @returns {Promise<string>}
+ */
+export async function extractTextFromImage({ base64, mimeType = 'image/jpeg', name = 'image', signal }) {
+  const config = resolveLlmConfig({ engine: 'gemini' });
+  if (!config.available) {
+    throw new LlmError('Image and camera note scanning requires Gemini AI to be configured.');
+  }
+
+  const timeout = AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined;
+  const combinedSignal = signal && timeout && AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal || timeout;
+
+  const prompt = [
+    'Transcribe all readable study notes, headings, bullet points, definitions, formulas, and tables from this image into clean Markdown.',
+    'Rules:',
+    '- Preserve the original meaning and facts faithfully; do not invent information.',
+    '- Use # / ## for headings, - for bullets, and "Term: definition" when definitions appear.',
+    '- Ignore camera borders, desk background, or irrelevant page numbers/watermarks.',
+    '- Output ONLY the transcribed study text with no extra commentary.',
+  ].join('\n');
+
+  let res;
+  try {
+    res = await fetch(`${config.baseUrl}/v1beta/models/${encodeURIComponent(config.model)}:generateContent`, {
+      method: 'POST',
+      signal: combinedSignal,
+      headers: {
+        'content-type': 'application/json',
+        ...(config.apiKey ? { 'x-goog-api-key': config.apiKey } : {}),
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType, data: base64 } },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 4096,
+        },
+      }),
+    });
+  } catch (err) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Image scanning was cancelled.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    if (err?.name === 'AbortError' || err?.name === 'TimeoutError') throw new LlmError('Image scanning timed out.');
+    throw new LlmError('Could not reach Gemini Vision to scan the image (network or CORS error).');
+  }
+
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = await res.json();
+      detail = body?.error?.message || body?.message || '';
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new LlmError(`Could not scan “${name}” (${res.status}). ${detail}`.trim(), res.status);
+  }
+
+  const data = await res.json();
+  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  if (!text) throw new LlmError(`No readable study text was found in “${name}”.`);
+  return text;
+}
+
 /** Send a tiny ping to verify the configured Gemini API connection. */
 export async function testLlmConnection({ signal } = {}) {
   const config = resolveLlmConfig({ engine: 'gemini' });
