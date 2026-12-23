@@ -480,8 +480,8 @@ function Stat({ label, value, progress, tone = 'ink', onClick, active, hint }) {
       title={hint}
       className={`group flex flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
         active
-          ? 'border-ink-200 bg-ink-50/40'
-          : 'border-transparent hover:border-stone-200 hover:bg-stone-50'
+          ? 'border-ink-200 bg-ink-50/50 dark:border-ink-800 dark:bg-ink-950/50'
+          : 'border-transparent hover:border-stone-200 hover:bg-stone-50 dark:hover:border-stone-800 dark:hover:bg-stone-800/60'
       }`}
     >
       <div className="flex w-full items-baseline justify-between gap-2">

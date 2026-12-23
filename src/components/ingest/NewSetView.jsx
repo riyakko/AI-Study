@@ -150,11 +150,16 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
       <div className="mb-8 max-w-2xl">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-600">New study set</p>
-        <h1 className="text-3xl font-semibold leading-tight sm:text-4xl">Turn your notes into a reviewer.</h1>
-        <p className="mt-3 text-stone-600">
-          Upload lecture slides (PPTX), documents (DOCX, PDF) or notes. You’ll get a study guide, flashcards, topic-by-topic
-          practice with progress tracking, and a tutor that only answers from your material. Title pages, course codes and admin slides are ignored.
+        <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-ink-200/80 bg-ink-50/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-700 dark:border-ink-800 dark:bg-ink-950/70 dark:text-ink-300">
+          <Sparkles className="h-3 w-3" /> New study set
+        </span>
+        <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+          Turn your notes into a complete study kit.
+        </h1>
+        <p className="mt-3 leading-relaxed text-stone-600 dark:text-stone-400">
+          Upload lecture slides (PPTX), documents (DOCX, PDF), or notes. Parallax builds a study guide, 3D flashcards,
+          topic-by-topic practice with mastery tracking, and a grounded tutor—while automatically filtering out title
+          pages, course codes, and admin slides.
         </p>
       </div>
 
@@ -202,11 +207,13 @@ export default function NewSetView({ onCreated, onImported, onNotify, engineVers
                 <button
                   key={s.id}
                   onClick={() => loadSample(s)}
-                  className="rounded-xl border border-stone-200 bg-white p-4 text-left transition hover:border-ink-300 hover:shadow-card"
+                  className="group rounded-xl border border-stone-200/90 bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card-hover dark:border-stone-800 dark:bg-stone-900 dark:hover:border-ink-700"
                 >
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">{s.subject}</span>
-                  <span className="mt-1 block font-serif text-base font-semibold leading-snug text-stone-900">{s.title}</span>
-                  <span className="mt-1 block text-xs text-stone-500">{s.blurb}</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600 dark:text-ink-300">{s.subject}</span>
+                  <span className="mt-1 block font-serif text-base font-semibold leading-snug text-stone-900 group-hover:text-ink-800 dark:text-stone-100 dark:group-hover:text-ink-200">
+                    {s.title}
+                  </span>
+                  <span className="mt-1.5 block text-xs leading-relaxed text-stone-500 dark:text-stone-400">{s.blurb}</span>
                 </button>
               ))}
             </div>

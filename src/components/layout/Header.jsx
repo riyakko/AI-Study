@@ -1,5 +1,16 @@
-import { BookOpenCheck, Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun } from 'lucide-react';
+import { Menu, Plus, Settings, Sparkles, Cpu, Maximize2, Moon, Sun } from 'lucide-react';
 import PomodoroTimer from '../common/PomodoroTimer.jsx';
+
+function ParallaxLogo() {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className="h-8 w-8 shrink-0" aria-hidden="true">
+      <rect width="32" height="32" rx="9" className="fill-ink-700 dark:fill-ink-500" />
+      <rect x="6" y="10" width="14" height="14" rx="3.5" className="fill-ink-300/60 dark:fill-ink-200/50" />
+      <rect x="12" y="8" width="14" height="14" rx="3.5" className="fill-paper dark:fill-white" />
+      <path d="M15.5 13h7M15.5 16.5h4.5" stroke="#1F3D74" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export default function Header({
   hidden = false,
@@ -18,23 +29,25 @@ export default function Header({
 }) {
   const isAi = engine.mode === 'ai';
   return (
-    <header className={`sticky top-0 z-30 border-b border-stone-200 bg-paper/90 backdrop-blur ${hidden ? 'hidden' : ''}`}>
+    <header className={`sticky top-0 z-30 border-b border-stone-200/90 bg-paper/90 backdrop-blur-md dark:border-stone-800/90 dark:bg-stone-950/90 ${hidden ? 'hidden' : ''}`}>
       <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
         <button className="btn-ghost p-2 lg:hidden" onClick={onToggleSidebar} aria-label="Open study sets">
           <Menu className="h-5 w-5" />
         </button>
 
-        <a href="/" className="flex items-center gap-2" onClick={(e) => { e.preventDefault(); onNew(); }}>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink-700 text-white">
-            <BookOpenCheck className="h-4 w-4" />
+        <a href="/" className="group flex items-center gap-2.5" onClick={(e) => { e.preventDefault(); onNew(); }}>
+          <ParallaxLogo />
+          <span className="font-serif text-lg font-semibold tracking-tight text-stone-900 transition-colors group-hover:text-ink-700 dark:text-stone-100 dark:group-hover:text-ink-300">
+            Parallax
           </span>
-          <span className="font-serif text-lg font-semibold tracking-tight text-stone-900">Reviewer</span>
         </a>
 
         <button
           onClick={onOpenSettings}
-          className={`ml-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium md:inline-flex ${
-            isAi ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-stone-200 bg-white text-stone-600'
+          className={`ml-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors md:inline-flex ${
+            isAi
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950'
+              : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700/80 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
           }`}
           title="Change AI settings"
         >

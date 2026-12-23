@@ -81,8 +81,8 @@ export default function PomodoroTimer({ onFocusComplete, onNotify }) {
 
   // Show the countdown in the tab title while running.
   useEffect(() => {
-    const base = 'Reviewer — AI Study Companion';
-    document.title = running ? `${fmt(remaining)} · ${PRESETS[mode].label} — Reviewer` : base;
+    const base = 'Parallax — AI Study Companion';
+    document.title = running ? `${fmt(remaining)} · ${PRESETS[mode].label} — Parallax` : base;
     return () => {
       document.title = base;
     };
@@ -135,13 +135,13 @@ export default function PomodoroTimer({ onFocusComplete, onNotify }) {
           </div>
           <div className="relative mx-auto my-2 h-36 w-36">
             <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-              <circle cx="50" cy="50" r="44" fill="none" stroke="#E7E5E4" strokeWidth="6" />
+              <circle cx="50" cy="50" r="44" fill="none" className="stroke-stone-200 dark:stroke-stone-700" strokeWidth="6" />
               <circle
                 cx="50"
                 cy="50"
                 r="44"
                 fill="none"
-                stroke={mode === 'focus' ? '#264D92' : '#10B981'}
+                stroke={mode === 'focus' ? '#3563B0' : '#10B981'}
                 strokeWidth="6"
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 44}

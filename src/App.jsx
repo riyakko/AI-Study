@@ -8,6 +8,7 @@ import SettingsModal from './components/common/SettingsModal.jsx';
 import ShortcutsModal from './components/common/ShortcutsModal.jsx';
 import PrintableSummary from './components/common/PrintableSummary.jsx';
 import Toast from './components/common/Toast.jsx';
+import ErrorBoundary from './components/common/ErrorBoundary.jsx';
 import { useStudyLibrary } from './hooks/useStudyLibrary.js';
 import { describeEngine } from './services/llmClient.js';
 import { importStudySet, isStudySetExport } from './services/storage.js';
@@ -85,7 +86,7 @@ export default function App() {
   const importFromFile = async (file) => {
     try {
       const data = JSON.parse(await file.text());
-      if (!isStudySetExport(data)) throw new Error('That file is not a Reviewer study-set export.');
+      if (!isStudySetExport(data)) throw new Error('That file is not a Parallax study-set export.');
       handleImported(importStudySet(data));
     } catch (err) {
       notify(err instanceof SyntaxError ? 'That file is not valid JSON.' : err.message, 'error');
@@ -165,16 +166,18 @@ export default function App() {
           )}
           <main className="min-w-0 flex-1">
             {activeSet ? (
-              <Workspace
-                key={activeSet.id}
-                set={activeSet}
-                lib={lib}
-                onNotify={notify}
-                engineVersion={engineVersion}
-                focusMode={inFocus}
-                onExitFocus={() => setFocusMode(false)}
-                onOpenShortcuts={() => setShortcutsOpen(true)}
-              />
+              <ErrorBoundary resetKey={activeSet.id} onReset={() => lib.selectSet(null)}>
+                <Workspace
+                  key={activeSet.id}
+                  set={activeSet}
+                  lib={lib}
+                  onNotify={notify}
+                  engineVersion={engineVersion}
+                  focusMode={inFocus}
+                  onExitFocus={() => setFocusMode(false)}
+                  onOpenShortcuts={() => setShortcutsOpen(true)}
+                />
+              </ErrorBoundary>
             ) : (
               <NewSetView
                 onCreated={(set) => {

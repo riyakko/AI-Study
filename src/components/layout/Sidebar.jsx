@@ -135,10 +135,18 @@ export default function Sidebar({
           return (
             <div
               key={set.id}
-              className={`group relative rounded-xl border px-3 py-2.5 transition-colors ${
-                active ? 'border-ink-200 bg-white shadow-sm' : 'border-transparent hover:border-stone-200 hover:bg-white'
+              className={`group relative rounded-xl border px-3 py-2.5 transition-all ${
+                active
+                  ? 'border-ink-200 bg-white shadow-sm ring-1 ring-ink-100 dark:border-ink-700/80 dark:bg-stone-900 dark:ring-ink-900/80'
+                  : 'border-transparent hover:border-stone-200/90 hover:bg-white/90 dark:hover:border-stone-800 dark:hover:bg-stone-900/70'
               }`}
             >
+              {active && (
+                <span
+                  className="absolute inset-y-2.5 left-0 w-1 rounded-r-full bg-ink-600 dark:bg-ink-400"
+                  aria-hidden="true"
+                />
+              )}
               {isRenaming ? (
                 <form
                   className="flex items-center gap-1.5"
@@ -290,13 +298,13 @@ export default function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-72 shrink-0 border-r border-stone-200 bg-stone-50/60 lg:block">
+      <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-72 shrink-0 border-r border-stone-200/90 bg-stone-50/70 dark:border-stone-800/90 dark:bg-stone-950/60 lg:block">
         {content}
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-stone-900/30" onClick={onClose} aria-hidden="true" />
-          <aside className="absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-paper shadow-xl">{content}</aside>
+          <div className="absolute inset-0 bg-stone-950/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
+          <aside className="absolute inset-y-0 left-0 w-80 max-w-[85vw] bg-paper shadow-2xl dark:bg-stone-950">{content}</aside>
         </div>
       )}
     </>

@@ -44,7 +44,7 @@ export default function ProgressTrends({ set, onStudyNext }) {
                 <g key={topic.topicId}>
                   {topic.points.length > 1 && <polyline points={points} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
                   {topic.points.map((point) => (
-                    <circle key={`${point.date}-${point.index}`} cx={x(point.index)} cy={y(point.score)} r="4" fill={color} stroke="white" strokeWidth="1.5">
+                    <circle key={`${point.date}-${point.index}`} cx={x(point.index)} cy={y(point.score)} r="4" fill={color} className="stroke-white dark:stroke-stone-900" strokeWidth="1.5">
                       <title>{`${topic.title}: ${pct(point.score)} on ${point.date}`}</title>
                     </circle>
                   ))}

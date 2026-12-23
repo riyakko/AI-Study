@@ -57,7 +57,7 @@ export default function ShortcutsModal({ open, onClose }) {
                     {item.keys.map((k) => (
                       <kbd
                         key={k}
-                        className="min-w-[1.5rem] rounded-md border border-stone-300 bg-white px-1.5 py-0.5 text-center font-sans text-[11px] font-medium text-stone-700 shadow-sm"
+                        className="min-w-[1.5rem] rounded-md border border-stone-300 bg-white px-1.5 py-0.5 text-center font-sans text-[11px] font-medium text-stone-700 shadow-sm dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                       >
                         {k}
                       </kbd>

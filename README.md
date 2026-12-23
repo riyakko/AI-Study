@@ -1,4 +1,4 @@
-# Reviewer — AI Study & Reviewer
+# Parallax — AI Study Companion
 
 Turn lecture notes, readings and PDFs into a complete study kit: a **study guide**, **3D flip flashcards**, a **practice quiz** with active-recall (cloze) mode, and an **AI study tutor** grounded in your material.
 

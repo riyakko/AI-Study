@@ -167,7 +167,7 @@ export async function exportStudySet(set) {
 
 /** Validate an exported payload and return a fresh set (new id, keeps progress). */
 export function importStudySet(data) {
-  if (!isStudySetExport(data)) throw new Error('This file is not a Reviewer study-set export.');
+  if (!isStudySetExport(data)) throw new Error('This file is not a Parallax study-set export.');
   const set = sanitizeSet({ ...data.set, id: uid('set') });
   if (!set) throw new Error('The study set in this file is incomplete or corrupted.');
   return { ...set, title: set.title, updatedAt: new Date().toISOString() };

@@ -62,8 +62,8 @@ export default function SettingsModal({ open, onClose, onSaved }) {
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-stone-600">
-          Connect an LLM for richer reviewers and an open-ended tutor. Without one, Reviewer uses its built-in local
+        <p className="text-sm text-stone-600 dark:text-stone-300">
+          Connect an LLM for richer reviewers and an open-ended tutor. Without one, Parallax uses its built-in local
           extractor — everything still works offline.
         </p>
 

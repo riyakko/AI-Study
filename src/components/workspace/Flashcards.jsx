@@ -235,7 +235,7 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
                   <p className="text-center text-xs text-stone-400">Click or press Space to flip</p>
                 </div>
                 {/* Back */}
-                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/60 p-6 shadow-card sm:p-8">
+                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col rounded-2xl border border-ink-200 bg-ink-50/70 p-6 shadow-card dark:border-ink-800 dark:bg-ink-950/75 dark:shadow-none sm:p-8">
                   <CardMeta index={index} total={visible.length} tag={card.tag} status={status} side="Answer" />
                   <div className="flex flex-1 items-center justify-center overflow-y-auto">
                     <p className="text-center text-base leading-relaxed text-stone-800 sm:text-lg">{card.back}</p>
@@ -254,7 +254,9 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
             <div className="flex flex-1 justify-center gap-2">
               <button
                 className={`btn flex-1 border sm:flex-none ${
-                  status === 'learning' ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-stone-300 bg-white text-stone-700 hover:bg-amber-50'
+                  status === 'learning'
+                    ? 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700/80 dark:bg-amber-950/70 dark:text-amber-200'
+                    : 'border-stone-300 bg-white text-stone-700 hover:bg-amber-50 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-200 dark:hover:border-amber-800 dark:hover:bg-amber-950/40'
                 }`}
                 onClick={() => mark('learning')}
                 aria-pressed={status === 'learning'}
@@ -263,7 +265,9 @@ export default function Flashcards({ cards, statuses, cardReviews = {}, onSetSta
               </button>
               <button
                 className={`btn flex-1 border sm:flex-none ${
-                  status === 'mastered' ? 'border-emerald-300 bg-emerald-100 text-emerald-900' : 'border-stone-300 bg-white text-stone-700 hover:bg-emerald-50'
+                  status === 'mastered'
+                    ? 'border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700/80 dark:bg-emerald-950/70 dark:text-emerald-200'
+                    : 'border-stone-300 bg-white text-stone-700 hover:bg-emerald-50 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-200 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/40'
                 }`}
                 onClick={() => mark('mastered')}
                 aria-pressed={status === 'mastered'}
